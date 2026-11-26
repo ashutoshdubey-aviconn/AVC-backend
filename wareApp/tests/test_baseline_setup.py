@@ -127,6 +127,37 @@ class BaselineSetupTests(SetupData):
         self.assertAlmostEqual(fans_hour.hourly_baseline_value, (150.0 + 152.0 + 153.28) / 3 / 12)  # NL aisle
         self.assertAlmostEqual(el_hour.hourly_baseline_value, 44.97 / 24)  # EL aisle: always 24 h
 
+    def test_operation_hours_given_with_the_setup(self):
+        hours = {"hours": 12, "start": "08:00", "end": "20:00"}
+        the_plan = self.plan(overrides={self.leg(self.el): 44.97}, operation_hours=hours)
+        fans, el = {a.aisle.aisleGroupName: a for a in the_plan.aisles}.values()
+        self.assertEqual((fans.hours, el.hours), (12, 24))  # NL aisle uses the new hours, EL stays 24 h
+        body = the_plan.as_dict()
+        self.assertEqual(body["operation_hours"], {"current": {"hours": None, "start": None, "end": None},
+                                                   "new": hours})
+        self.site.refresh_from_db()
+        self.assertIsNone(self.site.nl_operation_hours)  # preview changes nothing
+        with mock.patch.object(baseline_setup, "_schedule_refresh"):
+            result = baseline_setup.apply(self.site, the_plan)
+        self.site.refresh_from_db()
+        self.assertEqual((self.site.nl_operation_hours, self.site.nl_operation_start_time,
+                          self.site.nl_operation_end_time), (12, time(8), time(20)))
+        self.assertEqual(result["site"]["operation_hours"], hours)
+        fans_hour = HourlySiteReading.objects.get(leg_id=self.leg(self.fans), reading_from=datetime(2026, 11, 2, 9))
+        self.assertAlmostEqual(fans_hour.hourly_baseline_value, (150.0 + 152.0 + 153.28) / 3 / 12)
+
+    def test_operation_hours_checks(self):
+        night = baseline_setup.parse_operation_hours({"hours": 12, "start": "20:00", "end": "08:00"})
+        self.assertEqual((night["start"], night["end"]), (time(20), time(8)))  # across midnight
+        self.assertEqual(baseline_setup.parse_operation_hours({"hours": "10"})["start"], None)
+        self.assertIsNone(baseline_setup.parse_operation_hours(None))
+        for bad, text in (({"hours": 0}, "between 1 and 24"), ({"hours": 25}, "between 1 and 24"),
+                          ({"hours": "x"}, "whole number"), ({"hours": 12, "start": "08:00"}, "both start and end"),
+                          ({"hours": 10, "start": "08:00", "end": "20:00"}, "is 12 h, not 10 h"),
+                          ({"hours": 12, "start": "8 am", "end": "20:00"}, "expected HH:MM")):
+            with self.assertRaisesMessage(baseline_setup.BaselineSetupError, text):
+                baseline_setup.parse_operation_hours(bad)
+
     def test_same_date_again_updates_the_baseline(self):
         with mock.patch.object(baseline_setup, "_schedule_refresh"):
             baseline_setup.apply(self.site, self.plan())
@@ -187,6 +218,20 @@ class BaselineSetupApiTests(SetupData):
         self.assertEqual(applied.status_code, 200)
         self.assertTrue(applied.data["applied"])
         self.assertEqual(SiteBaseline.objects.count(), 2)
+
+    def test_operation_hours_through_the_api(self):
+        body = {**self.body, "operation_hours": {"hours": 10, "start": "09:00", "end": "19:00"}}
+        preview = self.client.post("/api/baselineSetup/", body, format="json")
+        self.assertEqual(preview.data["plan"]["operation_hours"]["new"], {"hours": 10, "start": "09:00", "end": "19:00"})
+        fans = next(a for a in preview.data["plan"]["aisles"] if a["aisle_name"] == "MTS-FANS(G+3)")
+        self.assertEqual(fans["hours"], 10)
+        self.assertAlmostEqual(fans["hourly_baseline"], round((150.0 + 152.0 + 153.28) / 3 / 10, 3))
+        bad = self.client.post("/api/baselineSetup/", {**self.body, "operation_hours": {"hours": 30}}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        with mock.patch.object(baseline_setup, "_schedule_refresh"):
+            self.client.post("/api/baselineSetup/", {**body, "apply": True}, format="json")
+        self.site.refresh_from_db()
+        self.assertEqual(self.site.nl_operation_hours, 10)
 
     def test_only_super_admin_and_bad_input(self):
         other = APIClient()

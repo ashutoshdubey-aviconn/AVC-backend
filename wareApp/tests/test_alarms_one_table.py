@@ -100,8 +100,8 @@ class SiteAlarmApiTests(TestCase):
         self.assertEqual(body["active_alarms"], 3)  # open alarms (rows); total_alarm counts their repeats
         by_type = {row["alarm_type"]: row for row in body["data"]}
         self.assertEqual(set(by_type), {0, 2, 11})
-        self.assertEqual(by_type[2], {"name": "PF Bad Value Alarm", "count": 5, "priority": "Medium", "alarm_type": 2})
-        self.assertEqual(by_type[11]["name"], "Bypassed")
+        self.assertEqual(by_type[2], {"name": "Low Power Factor", "count": 5, "priority": "Medium", "alarm_type": 2})
+        self.assertEqual(by_type[11]["name"], "Bypassed (No Saving)")
         self.assertEqual(by_type[11]["count"], 1)  # the closed Bypassed row is not counted
 
     def test_detail_keeps_the_former_keys(self):
@@ -112,7 +112,7 @@ class SiteAlarmApiTests(TestCase):
         for key in ("get_alarm_type_display", "power_source", "get_alarm_priority_display",
                     "r_phase", "y_phase", "b_phase", "fuel_level", "run_hours", "created", "is_active"):
             self.assertIn(key, row)
-        self.assertEqual(row["get_alarm_type_display"], "PF Bad Value Alarm")
+        self.assertEqual(row["get_alarm_type_display"], "Low Power Factor")
         self.assertEqual(row["get_alarm_priority_display"], "Medium")
         self.assertEqual(row["occurrences"], 5)
         self.assertIn("open_days", row)

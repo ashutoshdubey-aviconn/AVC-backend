@@ -15,7 +15,7 @@ Annotated git tags, local (pushed only when we push tags).
 | `fov2-pre-merge-20261119` | `387ce4e7` | Our code before any merge work started (19 Nov). |
 | `ours-before-daksh-views-merge-20261121` | `ed717fa2` | Our code just before his views came in. Everything up to here is ours, apart from main's own hotfixes listed in [MERGE_GUIDE.md](MERGE_GUIDE.md). |
 | `daksh-views-merge-20261121` | `55017069` | His 4 API views merged: `LightsDataApi`, `FansDataApi`, `SubmeteringMonthlyBarChart_new`, `SubmeteringSnapshotAPI`. |
-| `merge-final-base-views-loaddata-dgfuel-recovery-features` | `f1f2585c` | Start of the branch `merge-final` (25 Nov, pushed): our views, LoadData, DG fuel, HTTP recovery and features (sync status, catch-up spread, baseline setup, gateway status, alarm settings), before the MQTT merge. |
+| `merge-final-base-views-loaddata-dgfuel-recovery-features` | `f1f2585c` | Start of the branch `merge-final` (25 Nov, pushed): our views, LoadData, DG fuel, HTTP recovery and features (sync status, consumption spike spread, baseline setup, gateway status, alarm settings), before the MQTT merge. |
 | `merge-final-origin-docs` | `7d3551d6` | Every function and class has a description and an `Origin:` line (see below). |
 | `ours-before-daksh-mqtt-merge-20261125` | `7d3551d6` | Our code just before the MQTT merge. |
 | `daksh-mqtt-merge-20261125` | `a1ea9409` | MQTT merge: his acks_late / task retry idea rebuilt in our packet tasks; the rest of his MQTT code not taken ([decisions](mqtt_merge_decisions_20261125.csv)). |
@@ -28,7 +28,7 @@ Annotated git tags, local (pushed only when we push tags).
 | LoadData | `wareApp/load_data/`, `wareApp/views/load.py` | `mqtt_pipeline/handlers/load_data_handler.py`, `views/load_views.py` | No. Ours only. |
 | DG fuel | `wareApp/dg_fuel/`, `fetch_fuel_data.py`, `wareApp/views/dg_fuel.py` | `services/fuel_service.py`, `views/dg_fuel_views.py` | No. Ours only. |
 | Alarms | `wareApp/mqtt/services/` (alarms, closer, policy, gateway health, spikes), `wareApp/views/alarms.py`, `alarm_settings.py`, `monitoring.py` | `services/alarm_service.py`, `email_service.py`, `views/alert_views.py` | No. His dashboard / acknowledge / digest are on the port list, not merged yet. |
-| Recovery, sync status, catch-up spread, baseline | `wareApp/recovery/`, `wareApp/consumption_spike_spread.py`, `views/sync_status.py`, `views/catch_up.py`, `views/baseline.py` | none | Ours only. |
+| Recovery, sync status, consumption spike spread, baseline | `wareApp/recovery/`, `wareApp/consumption_spike_spread.py`, `views/sync_status.py`, `views/consumption_spike_spread.py`, `views/baseline.py` | none | Ours only. |
 | Models, migrations, settings | `wareApp/models/` (10 area modules since 25 Nov 2026; was one `models.py`), `wareApp/migrations/`, `warehouse/settings.py` | `wareApp/models/` (8 other modules), his own `0002`–`0032`, his `settings.py` | No. Never take his migrations or copy his `models/` files: `__init__.py`, `dg_fuel.py` and `load.py` have the same names as ours and would replace them. A model change from him is ported by hand into our module plus a new migration of ours. |
 | Other API views | `wareApp/views/*.py` | `wareApp/views/*_views.py` | 4 views (above). Decision for every view: [views_merge_decisions_20261121.csv](views_merge_decisions_20261121.csv). |
 

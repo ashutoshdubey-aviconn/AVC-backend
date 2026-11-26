@@ -4,13 +4,13 @@ A spike hour (consumption_alarms.find_spikes) is either
 * a meter jump - one hour above the aisle's whole daily baseline. With a Meter
   Reading Issue the same day the gateway reported a lower meter reading: the
   meter was reset or replaced and the difference landed in one hour.
-* a catch-up hour - the first hour after a data gap (no rows, or ERROR404 hours stored as 0),
+* a spike hour - the first hour after a data gap (no rows, or ERROR404 hours stored as 0),
   more than 3 x the day's median hour: it carries the consumption of the missing hours. Checked
-  before the meter jump, so a big catch-up is not called a jump (2026-11-20). The cause of
+  before the meter jump, so a big spike hour is not called a jump (2026-11-20). The cause of
   the gap is named when known: a Gateway Disconnected / Service alarm on the
   site, or our own server / listener restarting in the gap.
 
-Spike hours are not counted by Bypassed / High Consumption; the spike itself
+Spikes are not counted by Bypassed / High Consumption; the spike itself
 is kept for manual spreading. One alarm per aisle per day (e-mailed when
 raised); later spikes the same day update its text. One e-mail per site and
 scan lists all its newly raised aisles (one gateway gap hits many aisles).
@@ -72,12 +72,12 @@ def cause(site, aisle, day, spike, baseline, restarts):
             return "meter reset or replaced: the gateway reported a lower meter reading (ERROR!!!) the same day"
         return f"meter jump: {spike.kwh:.0f} kWh in one hour, more than the whole daily baseline ({baseline:.0f} kWh)"
     if spike.previous is None:
-        return "catch-up: first reading after more than 2 days without data"
+        return "spike hour: first reading after more than 2 days without data"
     gap_from = spike.previous + timedelta(hours=1)
     gap_to = spike.at - timedelta(hours=1)
     missing = int((spike.at - spike.previous).total_seconds() // 3600) - 1
     return (
-        f"catch-up: carries {missing} missing hour(s) {gap_from:%d %b %H:%M}-{gap_to:%H:%M}; "
+        f"spike hour: carries {missing} missing hour(s) {gap_from:%d %b %H:%M}-{gap_to:%H:%M}; "
         f"gap cause: {_gap_reason({site.id, alarm_sites.display_site_id(aisle, site.id)}, gap_from, gap_to, restarts)}"
     )
 
@@ -87,11 +87,11 @@ def short_cause(spike, reason):
 
     Origin: Ashu
     """
-    if spike.kind == "catch_up" and spike.previous is not None:
+    if spike.kind == "spike_hour" and spike.previous is not None:
         missing = int((spike.at - spike.previous).total_seconds() // 3600) - 1
-        return f"catch-up, {missing} h gap from {spike.previous + timedelta(hours=1):%d %b %H:%M}"
-    if spike.kind == "catch_up":
-        return "catch-up, no data for 2+ days"
+        return f"spike hour, {missing} h gap from {spike.previous + timedelta(hours=1):%d %b %H:%M}"
+    if spike.kind == "spike_hour":
+        return "spike hour, no data for 2+ days"
     return reason.split(":")[0]
 
 
@@ -114,7 +114,7 @@ def scan(now=None):
         MonitoringMarker.objects.filter(name="mqtt_listener_started_at", at__gte=window_start)
         .values_list("at", flat=True)
     )
-    # ERROR404 hours (stored as 0) count as a gap, so the hour after them is seen as a catch-up.
+    # ERROR404 hours (stored as 0) count as a gap, so the hour after them is seen as a spike hour.
     no_data = no_data_monitors(sites, window_start)
     rows = (
         HourlySiteReading.objects.filter(associated_Site_id__in=sites, reading_from__gte=window_start)
@@ -173,7 +173,7 @@ def scan(now=None):
         notify(
             send_alarm_email, "Consumption Spike Alarm", site_id,
             [["Aisles", str(len({row[0].rsplit(' ', 2)[0] for row in rows})), False], *rows,
-             ["Note", "Spike hours are not counted by Bypassed / High Consumption; spread them by hand if needed", False]],
+             ["Note", "Spikes are not counted by Bypassed / High Consumption; spread them by hand if needed", False]],
             CONSUMPTION_SPIKE,
         )
     summary = f"spike scan: raised={raised} updated={updated}"

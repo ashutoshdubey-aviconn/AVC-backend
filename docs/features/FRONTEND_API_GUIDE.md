@@ -79,11 +79,11 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
 
 </details>
 
-### `POST /api/catchUpSpread/`
+### `POST /api/consumptionSpikeSpread/`
 
 - **Features:** D01, D14, F02, O02 | **Auth:** Token, Super_Admin | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/alarm/consumption-spike-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows
 - **Request:** `{"site_id": 114, "day": "2026/11/21", "apply": false}`
-- **How it works:** Preview (apply false, changes nothing): the site's catch-up hours on that day - after a gateway service stopped, the first hour back carries the gap's energy. Gap = hours without a row and ERROR404 hours (stored as 0); real 0 kWh hours are never taken. Per catch-up: gap, empty_hours / no_data_hours, share per hour, normal hour, spread day vs the aisle's daily average, day totals before / after, manual_required + warnings (share > 3 x normal hour, or spread day outside 0.5-1.5 x the daily average). waiting[] = catch-ups not offered yet (aisle not synced, recovery running, next hour not in); not_spreadable[] = gap start unknown. apply true (ticked legs) spreads as real readings (manual), recalculates hourly and daily, closes the spike alarm and keeps a per-hour record. applied_spreads[]: mode manual (applied_by) / automatic (night job), can_undo and undo_until (5 days). {"undo": id} reverses a spread within 5 days. {"history": true, from, to} lists the site's spreads (max 92 days) with hours_detail (at, kind empty / no_data / catch_up, before, after). Super_Admin only (403 otherwise).
+- **How it works:** Preview (apply false, changes nothing): the site's spike hours on that day - after a gateway service stopped, the first hour back carries the gap's energy. Gap = hours without a row and ERROR404 hours (stored as 0); real 0 kWh hours are never taken. Per spike hour: gap, empty_hours / no_data_hours, share per hour, normal hour, spread day vs the aisle's daily average, day totals before / after, manual_required + warnings (share > 3 x normal hour, or spread day outside 0.5-1.5 x the daily average). waiting[] = spike hours not offered yet (aisle not synced, recovery running, next hour not in); not_spreadable[] = gap start unknown. apply true (ticked legs) spreads as real readings (manual), recalculates hourly and daily, closes the spike alarm and keeps a per-hour record. applied_spreads[]: mode manual (applied_by) / automatic (night job), can_undo and undo_until (5 days). {"undo": id} reverses a spread within 5 days. {"history": true, from, to} lists the site's spreads (max 92 days) with hours_detail (at, kind empty / no_data / spike_hour, before, after). Super_Admin only (403 otherwise).
 
 <details><summary>Response</summary>
 
@@ -91,7 +91,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
 {
  "status": 200,
  "applied": false,
- "catch_ups": [],
+ "spike_hours": [],
  "waiting": [],
  "not_spreadable": [],
  "applied_spreads": []
@@ -182,7 +182,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
 
 - **Features:** F04 | **Auth:** Token | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/warehouse/warehouse.component.ts (hourly consumption + saving charts)
 - **Request:** `{"site_id": 114, "date": "2026/11/15"}`
-- **How it works:** Hourly chart of a saving site and day: per aisle 24 hourly kWh (Data) and 24 hourly kWh saved (SavingData), plus a 'baseline' spline (day baseline / 24) on live sites. estimated[i] true = hour i was filled by a catch-up spread: draw it lighter / dashed. No login needed (AllowAny).
+- **How it works:** Hourly chart of a saving site and day: per aisle 24 hourly kWh (Data) and 24 hourly kWh saved (SavingData), plus a 'baseline' spline (day baseline / 24) on live sites. estimated[i] true = hour i was filled by a consumption spike spread: draw it lighter / dashed. No login needed (AllowAny).
 
 <details><summary>Response</summary>
 
@@ -867,7 +867,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
    "applied_at": null,
    "verified_at": null,
    "failed_reason": "No response after 3 attempts",
-   "catch_up_at": null,
+   "spike_at": null,
    "is_active": false
   },
   {
@@ -890,7 +890,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
    "applied_at": null,
    "verified_at": null,
    "failed_reason": "No response after 3 attempts",
-   "catch_up_at": null,
+   "spike_at": null,
    "is_active": false
   }
  ]

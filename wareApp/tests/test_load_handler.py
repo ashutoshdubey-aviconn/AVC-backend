@@ -93,7 +93,7 @@ class LoadHandlerTests(SimpleTestCase):
         ) as raise_alarm:
             load._record_power_factor_alarm(site, values)
 
-        self.assertEqual(raise_alarm.call_args.args[1], 2)  # PF Bad Value
+        self.assertEqual(raise_alarm.call_args.args[1], 2)  # Low Power Factor
         self.assertEqual(raise_alarm.call_args.kwargs["repeat_every"], load.ALARM_REPEAT)
 
         self.assertEqual(create.call_args.kwargs["r_phase_pf"], 0.8)

@@ -44,7 +44,7 @@ happen (no comparison with the day before) and closed at the end of the day
 they were raised (alarm_closer.py).
 
 Unreliable data (decided 2026-10-30): Bypassed and High Consumption do not
-count spike hours - an hour above the aisle's whole daily baseline, or the
+count spikes - an hour above the aisle's whole daily baseline, or the
 first hour after a data gap (it carries the gap's consumption, spread by hand)
 - and are not raised on a day the aisle has a Meter Reading Issue.
 """
@@ -157,7 +157,7 @@ def priority_of(alarm_type):
     return AlarmNotifications.PRIORITY_MEDIUM
 
 
-CATCH_UP_FACTOR = 3
+SPIKE_HOUR_FACTOR = 3
 
 
 def spike_hours(site, aisle_group, day, daily_baseline):
@@ -165,8 +165,8 @@ def spike_hours(site, aisle_group, day, daily_baseline):
 
     * An hour above the aisle's whole daily baseline (impossible in one hour:
       a meter jump).
-    * A catch-up hour: the first hour after a data gap (no reading the hour
-      before) that is more than CATCH_UP_FACTOR x the median of the day's
+    * A spike hour: the first hour after a data gap (no reading the hour
+      before) that is more than SPIKE_HOUR_FACTOR x the median of the day's
       other hours and more than 2 x the aisle's normal hour (daily baseline /
       24; 1 kWh without a baseline) - it carries the gap's consumption. A
       normal-sized hour after a gap (e.g. our own server was down) still counts.
@@ -194,8 +194,8 @@ def verified_day_total(site, aisle_group, day, daily_baseline, stored_total=None
 
     Bypassed / High are verified with this, not with the stored daily row
     (decided 2026-11-16): a copied or old daily total can still contain a
-    catch-up or a meter jump. The day's hours are added up and every spike
-    hour (a jump, or a catch-up after a gap found by looking back into
+    spike hour or a meter jump. The day's hours are added up and every spike
+    hour (a jump, or a spike hour after a gap found by looking back into
     yesterday's hours) is left out. A day without any hourly row (e.g. stored
     by a daily recovery packet) cannot be verified: ``stored_total`` is used.
 
@@ -212,7 +212,7 @@ def verified_day_total(site, aisle_group, day, daily_baseline, stored_total=None
 
 
 class Spike:
-    """One spike hour: ``kind`` "jump" or "catch_up"; ``previous`` = last reading before it.
+    """One spike: ``kind`` "jump" (meter jump) or "spike_hour" (after a data gap); ``previous`` = last reading before it.
 
     Origin: Ashu
     """
@@ -239,16 +239,16 @@ def find_spikes(rows, day_start, daily_baseline):
     spikes, previous = [], None
     for at, kwh in rows:
         if day_start <= at < day_start + timedelta(days=1) and kwh:
-            catch_up = False
-            # After a gap a big hour is a catch-up, even above the whole daily baseline: it carries
+            spike_hour = False
+            # After a gap a big hour is a spike hour, even above the whole daily baseline: it carries
             # the gap's energy (decided 2026-11-20; before, it was called a meter jump).
             if previous is None or at - previous > timedelta(hours=1):
                 others = sorted(value for value in today if value != kwh)
                 median = others[len(others) // 2] if others else 0.0
                 minimum = 2 * daily_baseline / 24 if daily_baseline else 1.0
-                catch_up = median > 0 and kwh > CATCH_UP_FACTOR * median and kwh > minimum
-            if catch_up:
-                spikes.append(Spike(at, kwh, "catch_up", previous))
+                spike_hour = median > 0 and kwh > SPIKE_HOUR_FACTOR * median and kwh > minimum
+            if spike_hour:
+                spikes.append(Spike(at, kwh, "spike_hour", previous))
             elif daily_baseline and kwh > daily_baseline:
                 spikes.append(Spike(at, kwh, "jump", previous))
         previous = at
@@ -269,7 +269,7 @@ def meter_issue_on(site, aisle_group, day):
 
 
 def _spike_note(spikes):
-    """Spike hours as short text, e.g. '14:00 820.50 kWh'.
+    """Spikes as short text, e.g. '14:00 820.50 kWh'.
 
     Origin: Ashu
     """
@@ -440,12 +440,12 @@ def evaluate_daily_alarms(site, aisle_group, daily_reading):
     counted, spikes = verified_day_total(site, aisle_group, day, baseline, stored_total=consumption)
     common = common + [["Counted from hourly data (kWh)", f"{counted:.2f}", True]]
     if spikes:
-        common = common + [["Not counted (spike hours)", _spike_note(spikes), False]]
+        common = common + [["Not counted (spikes)", _spike_note(spikes), False]]
 
     bypass, bypass_how = bypass_threshold_for(site, baseline)
     if bypass is not None and not unreliable_day and counted >= bypass:
         if _record(
-            site, aisle_group, day, BYPASSED, "Bypassed Alarm",
+            site, aisle_group, day, BYPASSED, "Bypassed (No Saving) Alarm",
             f"Bypassed: consumption={counted:.2f}, threshold={bypass:.2f} ({bypass_how}), baseline={baseline:.2f}.",
             common + [["Bypass threshold (kWh)", f"{bypass:.2f} ({bypass_how})", False]],
             value=counted,
@@ -566,7 +566,7 @@ def check_intraday_bypass(site, aisle_group, day, consumption, now=None):
         cache.set(recheck_key, 1, 10 * 60)
         return False
     # The live total only triggers the check; the alarm is verified from the
-    # hourly rows, incl. yesterday's (a copied daily row may hold a catch-up).
+    # hourly rows, incl. yesterday's (a copied daily row may hold a spike hour).
     counted, spikes = verified_day_total(site, aisle_group, day, baseline, stored_total=consumption)
     if counted < threshold:
         cache.set(recheck_key, 1, 10 * 60)
@@ -574,14 +574,14 @@ def check_intraday_bypass(site, aisle_group, day, consumption, now=None):
     now = now or datetime.now()
     spike_note = f" Not counted (spikes): {_spike_note(spikes)}." if spikes else ""
     stored = _record(
-        site, aisle_group, day, BYPASSED, "Bypassed Alarm",
+        site, aisle_group, day, BYPASSED, "Bypassed (No Saving) Alarm",
         f"Bypassed (during the day, {now:%H:%M}): consumption so far={counted:.2f}, "
         f"threshold={threshold:.2f} ({how}), baseline={baseline:.2f}.{spike_note}",
         [
             ["Consumption so far (kWh)", f"{counted:.2f} at {now:%H:%M}", True],
             ["Daily baseline (kWh)", f"{baseline:.2f}", False],
             ["Bypass threshold (kWh)", f"{threshold:.2f} ({how})", False],
-            *([["Not counted (spike hours)", _spike_note(spikes), False]] if spikes else []),
+            *([["Not counted (spikes)", _spike_note(spikes), False]] if spikes else []),
             ["Note", "Raised during the day: the day is not over yet", False],
         ],
         value=counted,

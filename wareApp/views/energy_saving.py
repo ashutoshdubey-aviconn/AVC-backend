@@ -1384,7 +1384,7 @@ class EnergySavingsHourlyBarChartV2(APIView):
             logger.debug("%s %s", "name is", name)
             unitConsumptionList = []
             savingConsumptionList = []
-            # estimated[i]: hour i was filled by a catch-up spread (is_estimated).
+            # estimated[i]: hour i was filled by a consumption spike spread (is_estimated).
             estimated = []
 
             for i in range(24):

@@ -66,7 +66,7 @@ class RecoveryLifecycleTests(MqttDbTestCase):
         monitor = RecoveryMonitor.objects.get()
         self.assertEqual(monitor.status, "verified")
         self.assertEqual(monitor.recovered_slots, 3)
-        self.assertIsNone(monitor.catch_up_at)
+        self.assertIsNone(monitor.spike_at)
         status = self.status()
         self.assertEqual(status.sync_status, "recovered")
         self.assertFalse(status.has_data_loss)
@@ -74,7 +74,7 @@ class RecoveryLifecycleTests(MqttDbTestCase):
         self.handle(consumption_message(10, 1.5, 0.7))
         self.assertEqual(self.status().sync_status, "healthy")
 
-    def test_error404_counts_as_resolved_with_data_loss_and_marks_catch_up(self):
+    def test_error404_counts_as_resolved_with_data_loss_and_marks_spike_hour(self):
         self.hourly(6, 3.0)
         self.handle(consumption_message(10, 1.5, 0))
 
@@ -84,7 +84,7 @@ class RecoveryLifecycleTests(MqttDbTestCase):
         self.assertEqual(monitor.status, "verified")
         self.assertEqual(monitor.error_slots, 2)
         self.assertEqual(monitor.recovered_slots, 1)
-        self.assertEqual(monitor.catch_up_at, datetime(2026, 10, 2, 9))
+        self.assertEqual(monitor.spike_at, datetime(2026, 10, 2, 9))
         self.assertTrue(self.status().has_data_loss)
         # Agreed rule: ERROR404 hours are stored as 0.
         self.assertEqual(
@@ -92,14 +92,14 @@ class RecoveryLifecycleTests(MqttDbTestCase):
             0.0,
         )
 
-    def test_error404_at_the_end_marks_the_resume_hour_as_catch_up(self):
+    def test_error404_at_the_end_marks_the_resume_hour_as_spike_hour(self):
         self.hourly(6, 3.0)
         self.handle(consumption_message(10, 1.5, 0))
 
         self.recover_hours([(7, "0.1"), (8, "ERROR404"), (9, "ERROR404")])
 
         self.assertEqual(
-            RecoveryMonitor.objects.get().catch_up_at, datetime(2026, 10, 2, 10)
+            RecoveryMonitor.objects.get().spike_at, datetime(2026, 10, 2, 10)
         )
 
     def test_partial_recovery_leaves_status_missing(self):
@@ -275,8 +275,8 @@ class SweepTests(MqttDbTestCase):
         self.assertEqual(result["failed"], 1)
 
 
-class CatchUpSlotTests(MqttDbTestCase):
-    def test_catch_up_is_first_data_slot_after_last_error(self):
+class SpikeHourSlotTests(MqttDbTestCase):
+    def test_spike_hour_is_first_data_slot_after_last_error(self):
         monitor = RecoveryMonitor(missing_to=datetime(2026, 10, 2, 12))
         slots = [
             RecoverySlot(datetime(2026, 10, 2, 7), False),
@@ -286,9 +286,9 @@ class CatchUpSlotTests(MqttDbTestCase):
             RecoverySlot(datetime(2026, 10, 2, 11), False),
         ]
         self.assertEqual(
-            RecoveryStatusService._catch_up_slot(monitor, slots),
+            RecoveryStatusService._spike_hour_slot(monitor, slots),
             datetime(2026, 10, 2, 11),
         )
         self.assertIsNone(
-            RecoveryStatusService._catch_up_slot(monitor, [RecoverySlot(date(2026, 10, 2), False)])
+            RecoveryStatusService._spike_hour_slot(monitor, [RecoverySlot(date(2026, 10, 2), False)])
         )

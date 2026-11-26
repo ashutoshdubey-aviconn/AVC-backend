@@ -1,6 +1,6 @@
 """Capture real responses of the frontend APIs on a server, for the frontend API guide.
 
-Read-only: only GETs, list / summary POSTs and previews (catchUpSpread / baselineSetup with
+Read-only: only GETs, list / summary POSTs and previews (consumptionSpikeSpread / baselineSetup with
 apply=false) are called. APIs that write (saveBaseline/, alarmSettings/ POST, spread apply)
 are documented from the code in build_feature_tracker.py, never called here.
 
@@ -66,7 +66,7 @@ CALLS = [
     ("consumptionAlarms", "POST", "consumptionAlarms/", {"site_id": SITE_ID}),
     ("gateway-status", "GET", "gateway-status/", {"limit": 3}),
     ("meter-disconnections", "GET", "meter-disconnections/", {"limit": 2}),
-    ("catchUpSpread", "POST", "catchUpSpread/", {"site_id": SITE_ID, "day": TODAY, "apply": False}),
+    ("consumptionSpikeSpread", "POST", "consumptionSpikeSpread/", {"site_id": SITE_ID, "day": TODAY, "apply": False}),
     ("baselineSetup", "POST", "baselineSetup/", {"site_id": SITE_ID, "sample_from": "2026/11/10",
                                                  "sample_to": "2026/11/12", "apply": False}),
     ("hourlySavingData", "POST", "hourlySavingData/", {"site_id": SITE_ID, "date": SPREAD_DAY}),
@@ -79,8 +79,8 @@ CALLS = [
     ("gateway-status-health", "GET", "gateway-status/", {"limit": 1000}),
     ("syncStatus-syncing", "GET", "syncStatus/", {"site_id": SYNCING_SITE_ID}),
     ("recoveryHistory-syncing", "GET", "recoveryHistory/", {"site_id": SYNCING_SITE_ID, "limit": 2}),
-    ("catchUpSpread-spread-day", "POST", "catchUpSpread/", {"site_id": SITE_ID, "day": "2026/11/16", "apply": False}),
-    ("catchUpSpread-history", "POST", "catchUpSpread/", {"site_id": SITE_ID, "history": True,
+    ("consumptionSpikeSpread-spread-day", "POST", "consumptionSpikeSpread/", {"site_id": SITE_ID, "day": "2026/11/16", "apply": False}),
+    ("consumptionSpikeSpread-history", "POST", "consumptionSpikeSpread/", {"site_id": SITE_ID, "history": True,
                                                         "from": WEEK_AGO, "to": TODAY}),
 ]
 

@@ -58,13 +58,13 @@ add("F01", "Gateway health report topic", "MQTT / gateway", "Waiting for input",
     "Build the 4 parts once the questions are answered (or with the proposed defaults if told to).",
     "Colleague: payload format (JSON or Python-dict text), send interval, which service states are healthy ('exited' for pymodbus?)",
     "-", "-")
-add("F02", "Catch-up spread screen", "Frontend", "Done",
-    "Site page: Spread catch-up button and Spread... on Consumption Spike rows; preview, tick aisles, apply (inline "
+add("F02", "Consumption spike spread screen", "Frontend", "Done",
+    "Site page: Consumption Spike Spread button and Spread... on Consumption Spike rows; preview, tick aisles, apply (inline "
     "confirmations). Since 20 Nov: 'Manual spread required' tag with the reason, 'Waiting for sync / recovery' list, "
     "each spread shown as Manual (who) or Automatic, Undo for 5 days (then 'closed'), History view (date range, every "
     "spread with its hours before -> after).",
     "2026-11-16", "2026-11-20", "Deployed 20 Nov; checked in Chrome (site 114: 49 automatic + 20 manual in the history)",
-    T, "-", "-", "docs/consumption/CATCH_UP_SPREAD.md", "7064f428 + frontend")
+    T, "-", "-", "docs/consumption/CONSUMPTION_SPIKE_SPREAD.md", "7064f428 + frontend")
 add("F03", "Baseline setup screen", "Frontend", "Done",
     "Baseline page: Automatic baseline -> sample days -> Calculate (preview, changes nothing) -> edit per aisle -> "
     "Set baseline (inline confirmation). Errors block it; warnings shown; site total follows edits.",
@@ -84,7 +84,7 @@ add("F06", "Midnight check after a day change", "Operations", "Waiting for input
     "Run it on a coming midnight if wanted.", "User",
     "~/.claude/scheduled-tasks/test-server-midnight-check (disabled)", "-")
 add("F07", "Recompute past days with the spike rule", "Consumption", "Planned",
-    "Rule 2 (spike hours out of the day total) and the hourly verification apply from now on; past days keep their old "
+    "Rule 2 (spikes out of the day total) and the hourly verification apply from now on; past days keep their old "
     "totals. resync_daily_totals can recompute a date range (dry run first).",
     "2026-11-05", "2026-11-16", "Only today's rows resynced after each morning fill", T,
     "Only if asked: choose the date range, dry run, then --apply.", "User",
@@ -132,19 +132,18 @@ add("H04", "Low Consumption alarm on sites", "Alarms", "On hold",
     "Alarm 8 is built but opt-in (Site.min_threshold_value or AlarmSetting Auto); no site has it on, a default would flood.",
     "2026-10-23", "2026-11-02", "Off on every site", T, "Switch on per site when wanted.", "User",
     "docs/alarms/ALARM_CATALOGUE.xlsx (type 8)", "-")
-add("N01", "Alarms 3, 4, 5 (DG Overtime, DG Fuel Under Level, Mains Higher Consumption)", "Alarms", "Not started",
+add("N01", "Alarms 3, 4, 5 (DG Overtime, DG Fuel Low, Mains High Consumption)", "Alarms", "Not started",
     "Types exist; no code raises them. Old rows are closed by the alarm closer.", "-", "2026-11-02", "-", "-",
     "Define rules if they are wanted.", "-", "docs/alarms/ALARM_CATALOGUE.xlsx (types 3-5)", "1e14892b")
 add("O01", "API view optimization", "API", "Out of scope",
     "Query / N+1 work in wareApp/views is not part of this branch; issues found are only reported.", "2026-10-26", "2026-10-28",
     "-", "-", "-", "-", "-", "-")
-add("O02", "Automatic catch-up spreading", "Consumption", "Done",
-    "Was out of scope until 20 Nov; now (user decision): the night job spreads clear catch-ups 19:00-11:00 every day and "
-    "all day on Sunday (Celery beat every 30 min over the last 3 days). Clear = aisle synced again, next hour in, "
-    "recovery ended, share not > 3 x the normal hour, spread day within 0.5-1.5 x the aisle's daily average. Doubtful "
-    "ones are left for a manual spread and e-mailed once to the software team.",
-    "2026-10-28", "2026-11-20", "Deployed 20 Nov; first run on test 23:52: 49 spread, 4 e-mailed", T, "-", "-",
-    "docs/consumption/CATCH_UP_SPREAD.md", "-")
+add("O02", "Automatic consumption spike spreading", "Consumption", "Out of scope",
+    "Removed 25 Nov 2026: the team lead declined it. From 20 to 25 Nov a night job spread clear spike hours "
+    "(19:00-11:00, all day Sunday); the 50 automatic spreads it made on test (20-23 Nov) are kept. Spreading is manual "
+    "only (F02 / D01).",
+    "2026-10-28", "2026-11-25", "Removed 25 Nov (task, beat entry and settings gone)", "Not deployed", "-", "-",
+    "docs/consumption/CONSUMPTION_SPIKE_SPREAD.md", "c380d485")
 
 # ---- Done -------------------------------------------------------------------------------------------
 add("D27", "Code inventory and merge check", "Docs / merge", "Done",
@@ -164,7 +163,7 @@ add("D28", "Colleague's code vs main's code", "Docs / merge", "Done",
     "docs/merge/COLLEAGUE_VS_MAIN.md", "-")
 add("F04", "Estimated hours on the hourly chart", "API / frontend", "Done",
     "hourlySavingData/, submeteringHourlyData/ and getSiteHourlyConsumptionData/ send estimated[24] per series "
-    "(HourlySiteReading.is_estimated: hours filled by a catch-up spread). Site, submetering, WH-metering and baseline "
+    "(HourlySiteReading.is_estimated: hours filled by a consumption spike spread). Site, submetering, WH-metering and baseline "
     "hourly charts draw them lighter with a dashed outline, tooltip '(estimated)', and a note under the title.",
     "2026-11-16", "2026-11-20", "Deployed 20 Nov; checked in Chrome (site 114, 15 Nov: 480 estimated bars)", T,
     "-", "-", "docs/CHANGELOG.md (20 Nov)", "-")
@@ -181,12 +180,12 @@ add("D32", "'Open for' on the alarm lists", "Alarms / frontend", "Done",
     "-", "-", "docs/CHANGELOG.md (20 Nov)", "-")
 add("D34", "Frontend API handoff workbook", "Docs / frontend", "Done",
     "docs/features/FRONTEND_API_HANDOFF.xlsx for the frontend developer: login and token, every API built in this branch "
-    "(gateway status with Gateway Service issue, catch-up spread preview / apply / undo / history, sync status, recovery "
+    "(gateway status with Gateway Service issue, consumption spike spread preview / apply / undo / history, sync status, recovery "
     "history, baseline preview / apply / saveBaseline, alarm settings GET / POST, hourly estimated flag, alarm 'Open for'): "
     "method, URL, auth header, who, request and response fields, real responses from test, errors, how it works, screen, "
     "values to show.", "2026-11-21", "2026-11-21", "-", "-", "Hand it to the frontend developer.", "-",
     "docs/features/FRONTEND_API_HANDOFF.xlsx", "-")
-add("D33", "Data sync / recovery status screen", "Recovery / frontend", "Done",
+add("D33", "Sync/Recovery Status screen", "Recovery / frontend", "Done",
     "Site page -> Sync/Recovery Status (Super Admin), per aisle and power source (no gap details, decided 20 Nov): healthy = "
     "Synced / recovery Not needed / last sync time; gap filled = Synced / Recovered / last recovered time; no "
     "data = Syncing / Not received / last data time + Attempts (times asked from the gateway, e.g. 3 of 3, last "
@@ -222,13 +221,13 @@ add("D24", "Alarms on merged sites (virtual aisle groups)", "Alarms", "Done",
     "gateway and aisle alarms are stored and e-mailed under the site the customer sees. Found: gateway ..._185_2 "
     "(site 185, shown under 183) silent since 6 Nov without an alarm.", "2026-11-17", "2026-11-17",
     "Deployed 17 Nov; main's 12 newest gateways copied to test; 10:46 alarm raised for ..._185_2 under site 183 and e-mailed", T, "-", "-", "docs/alarms/MERGED_SITES.md", "-")
-add("D01", "Catch-up spread API", "Consumption", "Done",
-    "POST /api/catchUpSpread/ (Super_Admin): preview / apply / undo / history. Since 20 Nov: gap = hours without a row "
+add("D01", "Consumption spike spread API", "Consumption", "Done",
+    "POST /api/consumptionSpikeSpread/ (Super_Admin): preview / apply / undo / history. Since 20 Nov: gap = hours without a row "
     "and ERROR404 hours (stored as 0; RecoveryMonitor.error_hours), offered only when synced again, the next hour in and "
     "recovery ended; spread hours are real readings (no estimated mark); hourly and daily recalculated; per-hour record "
-    "(CatchUpSpread.hours_detail) and mode manual / automatic; undo for 5 days; recovery replies leave spread hours and "
+    "(ConsumptionSpikeSpread.hours_detail) and mode manual / automatic; undo for 5 days; recovery replies leave spread hours and "
     "days alone.", "2026-11-16", "2026-11-20", "Deployed 20 Nov (migration 0115; 20 old spreads converted)", T,
-    "Frontend: F02", "-", "docs/consumption/CATCH_UP_SPREAD.md", "7064f428")
+    "Frontend: F02", "-", "docs/consumption/CONSUMPTION_SPIKE_SPREAD.md", "7064f428")
 add("D02", "Alarms verified from hourly data", "Alarms", "Done",
     "High Consumption / Bypassed are counted from the hourly rows (incl. the 2 days before, to find gaps), never from the "
     "stored daily total. Found by a false Bypassed at site 114.", "2026-11-16", "2026-11-16", "Deployed 16 Nov", T, "-", "-",
@@ -255,7 +254,7 @@ add("D08", "Automatic baseline setup API", "Consumption", "Done",
     "POST /api/baselineSetup/ previews and applies baselines from sample days; fixes the saveBaseline first-baseline crash.",
     "2026-11-05", "2026-11-06", "Deployed 5 Nov", T, "Frontend: F03", "-", "docs/consumption/BASELINE_SETUP.md",
     "bea167b6")
-add("D09", "Spike hours left out of the day total", "Consumption", "Done",
+add("D09", "Spikes left out of the day total", "Consumption", "Done",
     "On saving / submetering sites an hour above the aisle's whole daily baseline does not count in the day.",
     "2026-11-05", "2026-11-05", "Deployed 5 Nov", T, "-", "-", "docs/consumption/READING_RULES.md (rule 2)", "ab8fd265")
 add("D10", "10,000 kWh glitch limit by site type", "Consumption", "Done",
@@ -273,8 +272,8 @@ add("D13", "Outage alarms open until solved, daily reminder", "Alarms", "Done",
     "of no pings.", "2026-11-02", "2026-11-02", "Deployed 2 Nov", T, "-", "-",
     "docs/alarms/ALARM_CATALOGUE.xlsx (types 14-16)", "993b7a1d, 604a7610")
 add("D14", "Consumption Spike alarm (17)", "Alarms", "Done",
-    "Meter jump / meter reset / catch-up hours with their cause, one e-mail per site per scan. Since 20 Nov a big hour "
-    "after a gap is a catch-up even above the whole daily baseline (was called a meter jump), and ERROR404 hours count "
+    "Meter jump / meter reset / spikes with their cause, one e-mail per site per scan. Since 20 Nov a big hour "
+    "after a gap is a spike hour even above the whole daily baseline (was called a meter jump), and ERROR404 hours count "
     "as gap.", "2026-10-30", "2026-11-20",
     "Deployed 30 Oct; detection fix 20 Nov", T, "-", "-", "docs/alarms/ALARM_CATALOGUE.xlsx (type 17)", "cc2f190c, 00056819")
 add("D15", "Fewer false alarms (our downtime, data spikes)", "Alarms", "Done",
@@ -386,11 +385,11 @@ api("F01", "(not designed) latest gateway health report", "GET", "-", "-",
     "Proposed: temperature, CPU, RAM, PostgreSQL / service states (e.g. pymodbus.service) per gateway",
     "Gateway Status panel (extra columns) or gateway detail", "To decide",
     "Waits on the colleague's gateway_health topic; then decide: new endpoint or extra fields in gateway-status/.")
-# Catch-up spread, baselines
-api("D01, D14, F02, O02", "/api/catchUpSpread/", "POST", "Token, Super_Admin",
+# Consumption spike spread, baselines
+api("D01, D14, F02, O02", "/api/consumptionSpikeSpread/", "POST", "Token, Super_Admin",
     '{"site_id": 114, "day": "2026/11/16", "legs": ["692"], "apply": false} or {"undo": 12} or '
     '{"site_id": 114, "history": true, "from": "2026/11/01", "to": "2026/11/20"}',
-    "catch_ups[] (gap, empty / no_data hours, share, days before / after, daily average, manual_required, warnings), "
+    "spike_hours[] (gap, empty / no_data hours, share, days before / after, daily average, manual_required, warnings), "
     "waiting[], not_spreadable[], applied_spreads[] (mode, can_undo, undo_until); history: spreads[] with hours_detail",
     FE + "alarm/consumption-spike-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows",
     "Done", "-")
@@ -415,7 +414,7 @@ api("D18, D31, H04", "/api/alarmSettings/", "GET / POST", "Token, Super_Admin",
     "threshold, email_software, email_ground, repeat_tolerance_percent",
     FE + "alarm/alarm-settings.component.ts (site page -> Alarms -> settings button)", "Done",
     "H04: Low Consumption can now be switched on per site here (Auto or Manual).")
-# Data sync / recovery status (read-only)
+# Sync/Recovery Status (read-only)
 api("D33", "/api/syncStatus/", "GET", "Token, Super_Admin", "?site_id=114",
     "site_id, site_name, total, counts {sync: {..}, recovery: {..}}, data[]: home_gateway_id, object_type "
     "(aisle / power_source), object_name, leg_id, power_source, sync (synced / syncing / unknown), sync_display, "
@@ -426,7 +425,7 @@ api("D33", "/api/recoveryHistory/", "GET", "Token, Super_Admin",
     "?site_id=114&status=failed&recovery_type=hourly_consumption&limit=20&offset=0",
     "count, limit, offset, results[]: recovery_type, status, gateway_id, object_name, missing_from / missing_to, "
     "expected_slots, recovered_slots, error_slots, attempt, requested_at, response_received_at, applied_at, "
-    "verified_at, failed_reason, catch_up_at, is_active",
+    "verified_at, failed_reason, spike_at, is_active",
     FE + "alarm/sync-status.component.ts (Recovery requests table, status filter, paging)", "Done", "-")
 # Not called by the frontend
 api("F11", "/api/createCustomer/, createSite/, createAisleGroups/, createHomeGatewayId/", "POST", "None (open)",
@@ -452,17 +451,17 @@ SAMPLES = json.loads(SAMPLES_FILE.read_text()) if SAMPLES_FILE.exists() else {}
 # endpoint (as in A) -> (guide section, sample key, how it works)
 FEATURE_API, ALARM_API, OTHER_API = "Feature APIs", "Alarm APIs", "Not called by the frontend"
 HOW = {
-    "/api/catchUpSpread/": (FEATURE_API, "catchUpSpread",
-        "Preview (apply false, changes nothing): the site's catch-up hours on that day - after a gateway service "
+    "/api/consumptionSpikeSpread/": (FEATURE_API, "consumptionSpikeSpread",
+        "Preview (apply false, changes nothing): the site's spike hours on that day - after a gateway service "
         "stopped, the first hour back carries the gap's energy. Gap = hours without a row and ERROR404 hours (stored "
-        "as 0); real 0 kWh hours are never taken. Per catch-up: gap, empty_hours / no_data_hours, share per hour, "
+        "as 0); real 0 kWh hours are never taken. Per spike hour: gap, empty_hours / no_data_hours, share per hour, "
         "normal hour, spread day vs the aisle's daily average, day totals before / after, manual_required + warnings "
-        "(share > 3 x normal hour, or spread day outside 0.5-1.5 x the daily average). waiting[] = catch-ups not offered "
+        "(share > 3 x normal hour, or spread day outside 0.5-1.5 x the daily average). waiting[] = spike hours not offered "
         "yet (aisle not synced, recovery running, next hour not in); not_spreadable[] = gap start unknown. apply true "
         "(ticked legs) spreads as real readings (manual), recalculates hourly and daily, closes the spike alarm and "
         "keeps a per-hour record. applied_spreads[]: mode manual (applied_by) / automatic (night job), can_undo and "
         "undo_until (5 days). {\"undo\": id} reverses a spread within 5 days. {\"history\": true, from, to} lists "
-        "the site's spreads (max 92 days) with hours_detail (at, kind empty / no_data / catch_up, before, after). "
+        "the site's spreads (max 92 days) with hours_detail (at, kind empty / no_data / spike_hour, before, after). "
         "Super_Admin only (403 otherwise)."),
     "/api/baselineSetup/": (FEATURE_API, "baselineSetup",
         "Preview (apply false, changes nothing): per aisle the stored consumption of each sample day, the average, an "
@@ -475,7 +474,7 @@ HOW = {
     "/api/hourlySavingData/": (FEATURE_API, "hourlySavingData",
         "Hourly chart of a saving site and day: per aisle 24 hourly kWh (Data) and 24 hourly kWh saved (SavingData), "
         "plus a 'baseline' spline (day baseline / 24) on live sites. estimated[i] true = hour i was filled by a "
-        "catch-up spread: draw it lighter / dashed. No login needed (AllowAny)."),
+        "consumption spike spread: draw it lighter / dashed. No login needed (AllowAny)."),
     "/api/submeteringHourlyData/": (FEATURE_API, "submeteringHourlyData",
         "Hourly chart of a submetering site: per aisle 24 hourly kWh summed in one query, with estimated[24] as "
         "above. No baseline series."),

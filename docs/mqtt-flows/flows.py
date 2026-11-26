@@ -269,7 +269,7 @@ failed=… aisles=… in … ms`.
             ("all", "partial", "no"), ("sweep", "retry", "timeout"),
         ],
         "files": [
-            ("wareApp/mqtt/services/recovery_status.py", "RecoveryScope, RecoveryStatusService.request_recovery / record_response / record_applied / _catch_up_slot"),
+            ("wareApp/mqtt/services/recovery_status.py", "RecoveryScope, RecoveryStatusService.request_recovery / record_response / record_applied / _spike_hour_slot"),
             ("wareApp/mqtt/services/cooldown.py", "recovery_request_allowed, release_recovery_request"),
             ("wareApp/mqtt/services/publisher.py", "MqttPublisher, publish_after_commit"),
             ("wareApp/mqtt/sync_status.py", "upsert_status, mark_sync_healthy, mark_source_healthy"),
@@ -296,7 +296,7 @@ and publishes only after the DB transaction commits.
 is present the gap is `recovered` and the next live packet makes it `healthy`.
 `ERROR404` values mean the gateway itself has no data: stored as 0, counted as
 resolved, `has_data_loss` set; the first hour with data afterwards
-(`catch_up_at`) carries the outage's consumption and is skipped by alarms.
+(`spike_at`) carries the outage's consumption and is skipped by alarms.
 
 **Manual retry:** admin -> Aisle sync recovery status -> "retry recovery" re-arms
 failed requests (the next gap packet publishes again).
@@ -812,12 +812,12 @@ type with first / last day and count.
             "fa": ("FIREALARM packets\n(flow 8)", "ext", 4, 0),
             "a1": ("AlarmNotifications\n7 High  8 Low  11 Bypassed\n12 Operation Hours\n10 Meter Reading Issue", "db", 0, 2),
             "a2": ("AlarmNotifications\n13 Gateway Overheat", "db", 1, 2),
-            "n1": ("AlarmNotifications\n0 High Voltage\n1 Low Voltage\n2 PF Bad Value", "db", 2, 2),
+            "n1": ("AlarmNotifications\n0 High Voltage\n1 Low Voltage\n2 Low Power Factor", "db", 2, 2),
             "n2": ("AlarmNotifications\n9 DG Running Without Load\n6 Fuel Drain", "db", 3, 2),
             "fe": ("no alarm row:\nEmail_History +\ncustomer e-mail", "alarm", 4, 2),
             "feed": ("alarm_feed.active_alarms()\none row per issue\nalarmTypeApi / alarmapi /\nsnapshot count", "process", 1, 4),
             "mail": ("e-mail per alarm\n(flow 10)", "alarm", 3, 4),
-            "unused": ("defined, not raised by\ncurrent code: 3 DG Overtime,\n4 DG Fuel Under Level,\n5 Mains Higher Consumption;\nAlarm 0-6 (legacy)", "skip", 4, 4),
+            "unused": ("defined, not raised by\ncurrent code: 3 DG Overtime,\n4 DG Fuel Low,\n5 Mains High Consumption;\nAlarm 0-6 (legacy)", "skip", 4, 4),
         },
         "edges": [
             ("c", "a1"), ("g", "a2"), ("l", "n1"), ("f", "n2"), ("fa", "fe"),
@@ -846,7 +846,7 @@ type with first / last day and count.
 | AlarmNotifications | 10 | Meter Reading Issue | live `ERROR!!!` consumption packet | 1 per meter / day (+ count) | first of the day | 17 |
 | AlarmNotifications | 13 | Gateway Overheat | gateway HTTP alert (CPU >= 85 °C) | 1 per gateway / day (+ count) | max 1 / hour | 18 |
 | AlarmNotifications | 0 / 1 | High / Low Voltage | live load packets | 1 per source / day (+ count), max 1 / 30 min | yes | 19 |
-| AlarmNotifications | 2 | PF Bad Value | live load packets | 1 per source / day (+ count), max 1 / 30 min | yes | 20 |
+| AlarmNotifications | 2 | Low Power Factor | live load packets | 1 per source / day (+ count), max 1 / 30 min | yes | 20 |
 | AlarmNotifications | 9 | DG Running Without Load | fuel fetch after a DG run | 1 per site / day (+ count per DG unit fetch) | yes | 21 |
 | AlarmNotifications | 6 | Fuel Drain | fuel fetch after a DG run | 1 per site / day (+ count per DG unit fetch) | yes | 21 |
 | AlarmNotifications | 14 | Meter Disconnected | gateway's own meter event (meter-disconnections/ingest/) disconnected >= 1 h | 1 active row per meter until reconnected | when raised | - |
@@ -855,7 +855,7 @@ type with first / last day and count.
 | (none) | - | Fire pump mode / motor on | FIREALARM packets | motor-on max 1 / 10 min | yes (customer) | 22 |
 
 Types defined but **not raised by the current code**: 3 DG Overtime, 4 DG Fuel
-Under Level, 5 Mains Higher Consumption (only the old root `tasks.py` raised 3; the
+Under Level, 5 Mains High Consumption (only the old root `tasks.py` raised 3; the
 e-mail functions still exist in `sendmail.py`).
 
 Until migration 0099 power / DG alarms lived in a second table,
@@ -1037,7 +1037,7 @@ per 30 minutes, each e-mailed; all occurrences of a day share one row
     # ------------------------------------------------------------------ 20
     {
         "slug": "20-power-factor", "anchor": "power-factor", "number": 20,
-        "title": "PF Bad Value (type 2)",
+        "title": "Low Power Factor (type 2)",
         "summary": "From live load packets with power factors: any phase below the site's PF "
                    "threshold while the source is ON.",
         "nodes": {
@@ -1053,7 +1053,7 @@ per 30 minutes, each e-mailed; all occurrences of a day share one row
             "rec": ("PF alarm for this source\ne-mailed in last 30 min?", "decision", 1, 6),
             "dup": ("skip (30 min)", "skip", 0, 6),
             "new": ("AlarmNotifications type 2:\ntoday's row (+ count)\nor new row; R/Y/B PF", "db", 2, 6),
-            "mail": ("e-mail 'PF Fluctuation Alarm'\nPF values and thresholds", "alarm", 2, 7),
+            "mail": ("e-mail 'Low Power Factor Alarm'\nPF values and thresholds", "alarm", 2, 7),
         },
         "edges": [
             ("in", "row"), ("row", "first", "no"), ("row", "vis", "yes"), ("vis", "off", "no"),

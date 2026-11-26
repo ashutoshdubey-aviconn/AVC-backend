@@ -45,16 +45,16 @@ class AlarmNotifications(models.Model):
     alarm_type = (
         (HIGH_VOLTAGE, "High Voltage"),
         (LOW_VOLTAGE, "Low Voltage"),
-        (PF_BAD_VALUE, "PF Bad Value Alarm"),
+        (PF_BAD_VALUE, "Low Power Factor"),
         (DG_OVERTIME, "DG Overtime"),
-        (DG_FUEL_UNDER_LEVEL, "DG Fuel Under Level"),
-        (MAINS_HIGHER_CONSUMPTION, "Mains Higher Consumption"),
+        (DG_FUEL_UNDER_LEVEL, "DG Fuel Low"),
+        (MAINS_HIGHER_CONSUMPTION, "Mains High Consumption"),
         (FUEL_DRAIN, "Fuel Drain"),
         (HIGH_CONSUMPTION, "High Consumption"),
         (LOW_CONSUMPTION, "Low Consumption"),
         (DG_RUNNING_WITHOUT_LOAD, "DG Running Without Load"),
         (METER_READING_ISSUE, "Meter Reading Issue"),
-        (BYPASSED, "Bypassed"),
+        (BYPASSED, "Bypassed (No Saving)"),
         (OPERATION_HOURS_INCREASED, "Operation Hours Increased"),
         (GATEWAY_OVERHEAT, "Gateway Overheat"),
         (METER_DISCONNECTED, "Meter Disconnected"),
@@ -192,7 +192,7 @@ class AlarmSetting(models.Model):
     threshold = models.FloatField(
         blank=True,
         null=True,
-        help_text="Manual mode: High/Low Voltage in V (all phases), PF Bad Value as "
+        help_text="Manual mode: High/Low Voltage in V (all phases), Low Power Factor as "
         "a power factor, High/Low Consumption and Bypassed in kWh per day, "
         "Gateway Overheat in °C.",
     )

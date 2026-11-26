@@ -549,10 +549,10 @@ def send_mail_for_pf_fluctuation(data):
         )
 
     return send_alarm_email(
-        "PF Fluctuation Alarm",
+        "Low Power Factor Alarm",
         data["site_id"],
         [("Power source", data.get("power_source"), False), row("r"), row("y"), row("b")],
-        2,  # PF Bad Value
+        2,  # Low Power Factor
     )
 
 
@@ -597,7 +597,7 @@ def send_alarm_email(alarm_name, site_id, details, alarm_type=None):
 
 def send_software_team_email(subject, site_id, details):
     """Notice for the software team only (not the site's ground team), same layout as the alarm
-    e-mails (no caller since the automatic catch-up spread was removed on 2026-11-25).
+    e-mails (no caller since the automatic consumption spike spread was removed on 2026-11-25).
     Recipients: alarm_recipients.SOFTWARE_TEAM, else ALARM_EMAIL_DEFAULT_TO; ALARM_EMAIL_OVERRIDE_TO
     replaces them on test servers.
 
@@ -712,7 +712,7 @@ def send_alarm_for_low_voltage(data):
 
 
 def send_mail_for_dg_fuel_under_level(data):
-    """E-mails the DG Fuel Under Level alarm of a site.
+    """E-mails the DG Fuel Low alarm of a site.
 
     Origin: Ashu (changed from main)
     """
@@ -720,14 +720,14 @@ def send_mail_for_dg_fuel_under_level(data):
     site_name = site.site_name
 
     html_message = f"""
-        <html><head><title>Fuel Level Alarm</title></head>
+        <html><head><title>DG Fuel Low Alarm</title></head>
         <body style=\"font-family:Arial,sans-serif;background:#f0f0f0;color:#333;\">
-        {_tpl_header("Fuel Level Alarm")}
+        {_tpl_header("DG Fuel Low Alarm")}
         <div class=\"container\" style=\"background:#fff;border:1px solid #ccc;border-radius:5px;padding:20px;margin:20px;\">
             <p>Dear Customer,</p>
             <p>We would like to bring to your attention that the fuel level within our system has fallen below the predetermined threshold.</p>
             <p><strong>Site Name: </strong>{site_name}.</p>
-            <p><strong>Alarm Name: </strong>Fuel Level Alarm</p>
+            <p><strong>Alarm Name: </strong>DG Fuel Low Alarm</p>
             <p><strong>Alarm Threshold: </strong> {data['fuel_level']}%* below the tank Capacity {data['tank_capacity']} ltr</p>
             <p>Thank you for your attention to this matter. Please feel free to contact us.</p>
             {_tpl_footer()}
@@ -736,7 +736,7 @@ def send_mail_for_dg_fuel_under_level(data):
         </html>
     """
 
-    subject_mail = "Fuel Level Alarm Testing"
+    subject_mail = "DG Fuel Low Alarm Testing"
     from wareApp.mqtt.services.alarm_policy import recipients
 
     to = recipients(data['site_id'], 4)

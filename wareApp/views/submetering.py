@@ -698,7 +698,7 @@ class SubmeteringHourlyBarChartNew(APIView):
             .values("leg_id", "aisle_group", "hour")
             .annotate(
                 total=Sum("unit_consumption"),
-                # 1 when a catch-up spread filled the hour (is_estimated).
+                # 1 when a consumption spike spread filled the hour (is_estimated).
                 estimated=Max(Case(When(is_estimated=True, then=1), default=0, output_field=IntegerField())),
             )
         )

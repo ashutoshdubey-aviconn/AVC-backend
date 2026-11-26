@@ -114,7 +114,7 @@ def handle_hourly_consumption_recovery_message(site, location_id, gateway_id, me
                     "hourly_baseline_value",
                     "energy_saved",
                 ],
-                # Hours of a catch-up spread stay as spread (decided 2026-11-20).
+                # Hours of a consumption spike spread stay as spread (decided 2026-11-20).
                 should_update=lambda rows, values: rows[0].reading_from not in spread,
                 build_row=lambda key, values: HourlySiteReading(
                     associated_Site=site,

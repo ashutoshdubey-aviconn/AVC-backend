@@ -307,7 +307,7 @@ class SiteTotalGraphDataHourlyWHTM(APIView):
                     .values_list("unit_consumption", "is_estimated")
                 )
                 cons = [kwh for kwh, _ in rows] + [0] * (24 - len(rows))
-                # estimated[i]: the i-th value was filled by a catch-up spread.
+                # estimated[i]: the i-th value was filled by a consumption spike spread.
                 estimated = [bool(flag) for _, flag in rows] + [False] * (24 - len(rows))
                 hourlyData.append(
                     {

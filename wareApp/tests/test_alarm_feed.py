@@ -58,7 +58,7 @@ class AlarmFeedTests(TestCase):
         self.assertEqual(meter["open_days"], (datetime.now() - datetime(2026, 10, 20, 0, 7)).days)
         self.assertTrue(meter["open_for"].startswith(f"{meter['open_days']} day"))
         pf = next(r for r in rows if r["source"] == "power")
-        self.assertEqual(pf["alarm"], "PF Bad Value Alarm")
+        self.assertEqual(pf["alarm"], "Low Power Factor")
         self.assertEqual(pf["occurrences"], 3)
         self.assertEqual(pf["power_source"], "Mains Supply")
         self.assertEqual(pf["home_gateway_id"], "avc_site_gw_1")

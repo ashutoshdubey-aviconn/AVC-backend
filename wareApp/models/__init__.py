@@ -80,7 +80,7 @@ from .sync import (  # noqa: F401
     RecoveryMonitor,
     AisleSyncRecoveryStatus,
     HomeGatewayStatus,
-    CatchUpSpread,
+    ConsumptionSpikeSpread,
 )
 from .monitoring import (  # noqa: F401
     SiteConsumptionPing,
@@ -149,7 +149,7 @@ __all__ = [
     "RecoveryMonitor",
     "AisleSyncRecoveryStatus",
     "HomeGatewayStatus",
-    "CatchUpSpread",
+    "ConsumptionSpikeSpread",
     "SiteConsumptionPing",
     "SiteCeleryPing",
     "MonitoringMarker",

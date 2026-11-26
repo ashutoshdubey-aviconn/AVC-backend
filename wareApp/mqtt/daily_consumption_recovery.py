@@ -128,7 +128,7 @@ def handle_daily_consumption_recovery_message(site, location_id, gateway_id, mes
                     **values,
                 ),
                 # Never lower a known daily value (unchanged rule), and leave days
-                # recalculated by a catch-up spread alone (decided 2026-11-20).
+                # recalculated by a consumption spike spread alone (decided 2026-11-20).
                 should_update=lambda rows, values: (
                     rows[0].reading_for not in spread
                     and rows[0].unit_consumption < values["unit_consumption"]

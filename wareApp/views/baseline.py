@@ -293,6 +293,7 @@ class BaselineSetup(APIView):
      "legs": ["1268", ...],                         # optional: all aisles of the site
      "overrides": {"1273": 45.0},                   # optional: baseline per leg
      "site_manager": {"name": .., "contact": .., "email": ..},   # optional
+     "operation_hours": {"hours": 12, "start": "08:00", "end": "20:00"},  # optional: site NL hours
      "apply": false}                                # false = preview (default)
 
     See wareApp/baseline_setup.py and docs/consumption/BASELINE_SETUP.md.
@@ -303,8 +304,8 @@ class BaselineSetup(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        """POST /api/baselineSetup/. Request fields: apply, effective_from, legs, overrides,
-        sample_from, sample_to, site_id, site_manager. Response keys: error, status.
+        """POST /api/baselineSetup/. Request fields: apply, effective_from, legs, operation_hours,
+        overrides, sample_from, sample_to, site_id, site_manager. Response keys: error, status.
 
         Origin: Ashu
         """
@@ -317,7 +318,7 @@ class BaselineSetup(APIView):
         try:
             the_plan = baseline_setup.plan(
                 site, data.get("sample_from"), data.get("sample_to"), data.get("effective_from"),
-                data.get("legs"), data.get("overrides"),
+                data.get("legs"), data.get("overrides"), operation_hours=data.get("operation_hours"),
             )
             body = {"status": 200, "applied": False, "plan": the_plan.as_dict()}
             if str(data.get("apply", "")).lower() in ("1", "true", "yes"):

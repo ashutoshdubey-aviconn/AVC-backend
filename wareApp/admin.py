@@ -450,7 +450,7 @@ class RecoveryMonitorAdmin(admin.ModelAdmin):
         "expected_slots",
         "recovered_slots",
         "error_slots",
-        "catch_up_at",
+        "spike_at",
         "requested_at",
         "is_active",
     ]
@@ -461,7 +461,7 @@ class RecoveryMonitorAdmin(admin.ModelAdmin):
         "response_received_at",
         "applied_at",
         "verified_at",
-        "catch_up_at",
+        "spike_at",
     ]
     actions = ["retry_recovery"]
 

@@ -1,4 +1,4 @@
-"""Catch-up spread (wareApp/consumption_spike_spread.py, POST /api/catchUpSpread/).
+"""Consumption spike spread (wareApp/consumption_spike_spread.py, POST /api/consumptionSpikeSpread/).
 
 The site 114 case of 16 Nov: normal hours on 14 Nov until 19:00, nothing on
 15 Nov, then 09:00 on 16 Nov carries the whole gap (43.60 kWh). Rules of
@@ -16,13 +16,13 @@ from rest_framework.test import APIClient
 
 from wareApp import consumption_spike_spread
 from wareApp.models import (
-    AisleGroup, AisleSyncRecoveryStatus, AlarmNotifications, CatchUpSpread, DailySiteReading, HourlySiteReading,
+    AisleGroup, AisleSyncRecoveryStatus, AlarmNotifications, ConsumptionSpikeSpread, DailySiteReading, HourlySiteReading,
     RecoveryMonitor, Site, SiteBaseline, User,
 )
 from wareApp.mqtt.services.consumption_alarms import find_spikes
 
 D14, D15, D16 = date(2026, 11, 14), date(2026, 11, 15), date(2026, 11, 16)
-CATCH_UP = datetime(2026, 11, 16, 9)
+SPIKE_HOUR = datetime(2026, 11, 16, 9)
 GAP_FROM = datetime(2026, 11, 14, 20)
 SHARE = 43.60 / 38
 
@@ -48,7 +48,7 @@ class SpreadTestData(TestCase):
             self.daily_row(day, kwh)
         self.spike = AlarmNotifications.objects.create(
             site_id=self.site, aisle_group=self.aisle, Alarm_type=17, created_time=datetime.combine(D16, time.min),
-            to_do="Spike: 09:00 43.60 kWh (catch-up)",
+            to_do="Spike: 09:00 43.60 kWh (spike hour)",
         )
 
     def hours(self, day, hours, kwh):
@@ -62,7 +62,7 @@ class SpreadTestData(TestCase):
 
     def gap_hours(self):
         hours, step = [], GAP_FROM
-        while step < CATCH_UP:
+        while step < SPIKE_HOUR:
             hours.append(step)
             step += timedelta(hours=1)
         return hours
@@ -80,12 +80,12 @@ class SpreadTestData(TestCase):
         return HourlySiteReading.objects.get(leg_id=self.leg, reading_from=at).unit_consumption
 
 
-class CatchUpSpreadTests(SpreadTestData):
-    def test_preview_finds_the_catch_up_and_changes_nothing(self):
+class ConsumptionSpikeSpreadTests(SpreadTestData):
+    def test_preview_finds_the_spike_hour_and_changes_nothing(self):
         items = consumption_spike_spread.plan(self.site, "2026/11/16")
         self.assertEqual(len(items), 1)
         preview = items[0][1]
-        self.assertEqual((preview["catch_up_at"], preview["gap_from"], preview["gap_to"]),
+        self.assertEqual((preview["spike_at"], preview["gap_from"], preview["gap_to"]),
                          ("2026/11/16 09:00", "2026/11/14 20:00", "2026/11/16 08:00"))
         self.assertEqual((preview["missing_hours"], preview["empty_hours"], preview["no_data_hours"]), (37, 37, 0))
         self.assertAlmostEqual(preview["share_kwh"], round(SHARE, 3))
@@ -101,7 +101,7 @@ class CatchUpSpreadTests(SpreadTestData):
         (spread,) = consumption_spike_spread.apply(self.site, items)
         self.assertFalse(HourlySiteReading.objects.filter(is_estimated=True).exists())  # real readings now
         self.assertEqual(HourlySiteReading.objects.count(), 30 + 37)
-        self.assertAlmostEqual(self.kwh_at(CATCH_UP), SHARE)
+        self.assertAlmostEqual(self.kwh_at(SPIKE_HOUR), SHARE)
         self.assertAlmostEqual(self.daily(D14), 20 * 1.2 + 4 * SHARE)
         self.assertAlmostEqual(self.daily(D15), 24 * SHARE)  # created
         self.assertAlmostEqual(self.daily(D16), 10 * SHARE + 9 * 1.2)
@@ -115,7 +115,7 @@ class CatchUpSpreadTests(SpreadTestData):
         self.assertEqual(len(spread.hours_detail), 38)
         self.assertEqual(spread.hours_detail[0], {"at": "2026-11-14T20:00:00", "kind": "empty", "before": None,
                                                   "after": round(SHARE, 6)})
-        self.assertEqual(spread.hours_detail[-1]["kind"], "catch_up")
+        self.assertEqual(spread.hours_detail[-1]["kind"], "spike_hour")
         self.assertEqual(spread.hours_detail[-1]["before"], 43.60)
         self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])  # nothing left to spread
 
@@ -123,7 +123,7 @@ class CatchUpSpreadTests(SpreadTestData):
         (spread,) = consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
         self.assertEqual(consumption_spike_spread.undo(spread, now=spread.applied_at + timedelta(days=4)), 37)
         self.assertEqual(HourlySiteReading.objects.count(), 30)
-        self.assertEqual(self.kwh_at(CATCH_UP), 43.60)
+        self.assertEqual(self.kwh_at(SPIKE_HOUR), 43.60)
         self.assertAlmostEqual(self.daily(D14), 24.0)
         self.assertEqual(self.daily(D15), 0.0)
         with self.assertRaises(consumption_spike_spread.SpreadError):
@@ -136,7 +136,7 @@ class CatchUpSpreadTests(SpreadTestData):
 
     def test_changed_since_preview_is_refused(self):
         items = consumption_spike_spread.plan(self.site, D16)
-        HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=40.0)
+        HourlySiteReading.objects.filter(reading_from=SPIKE_HOUR).update(unit_consumption=40.0)
         with self.assertRaises(consumption_spike_spread.SpreadError):
             consumption_spike_spread.apply(self.site, items)
         self.assertEqual(HourlySiteReading.objects.count(), 30)
@@ -149,9 +149,9 @@ class CatchUpSpreadTests(SpreadTestData):
         self.assertIn("gap's start is unknown", not_spreadable[0]["reason"])
 
     def test_normal_hour_after_a_gap_and_a_huge_jump(self):
-        HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=1.3)
-        self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])  # genuine: not a catch-up
-        HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=3000.0)
+        HourlySiteReading.objects.filter(reading_from=SPIKE_HOUR).update(unit_consumption=1.3)
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])  # genuine: not a spike hour
+        HourlySiteReading.objects.filter(reading_from=SPIKE_HOUR).update(unit_consumption=3000.0)
         (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertTrue(preview["manual_required"])
         self.assertTrue(any("meter jump" in w for w in preview["warnings"]))
@@ -173,8 +173,8 @@ class NoDataAndReadinessTests(SpreadTestData):
             )
         return RecoveryMonitor.objects.create(
             site=self.site, aisle_group=self.aisle, leg_id=str(self.leg), recovery_type="hourly_consumption",
-            status="verified", is_active=False, missing_from=GAP_FROM, missing_to=CATCH_UP, expected_slots=37,
-            error_slots=37, catch_up_at=CATCH_UP,
+            status="verified", is_active=False, missing_from=GAP_FROM, missing_to=SPIKE_HOUR, expected_slots=37,
+            error_slots=37, spike_at=SPIKE_HOUR,
             error_hours=[f"{at:%Y-%m-%dT%H:%M:%S}" for at in self.gap_hours()] if error_hours else [],
         )
 
@@ -188,9 +188,9 @@ class NoDataAndReadinessTests(SpreadTestData):
         self.assertEqual(spread.hours_detail[0]["kind"], "no_data")
         self.assertEqual(consumption_spike_spread.undo(spread), 37)
         self.assertEqual(self.kwh_at(GAP_FROM), 0.0)
-        self.assertEqual(self.kwh_at(CATCH_UP), 43.60)
+        self.assertEqual(self.kwh_at(SPIKE_HOUR), 43.60)
 
-    def test_older_requests_without_error_hours_use_the_zero_run_before_the_catch_up(self):
+    def test_older_requests_without_error_hours_use_the_zero_run_before_the_spike_hour(self):
         self.zero_gap(error_hours=False)
         (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertEqual(preview["no_data_hours"], 37)
@@ -204,10 +204,10 @@ class NoDataAndReadinessTests(SpreadTestData):
         self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])
 
     def test_waiting_until_synced_recovered_and_the_next_hour_is_in(self):
-        HourlySiteReading.objects.filter(reading_from=CATCH_UP + timedelta(hours=1)).delete()
+        HourlySiteReading.objects.filter(reading_from=SPIKE_HOUR + timedelta(hours=1)).delete()
         waiting = []
         self.assertEqual(consumption_spike_spread.plan(self.site, D16, waiting=waiting), [])
-        self.assertIn("hour after the catch-up", waiting[0]["reason"])
+        self.assertIn("hour after the spike hour", waiting[0]["reason"])
         self.hours(D16, [10], 1.2)
         status = AisleSyncRecoveryStatus.objects.create(site=self.site, home_gateway_id="gw", aisle_group=self.aisle,
                                                         leg_id=str(self.leg), sync_status="missing")
@@ -227,19 +227,19 @@ class NoDataAndReadinessTests(SpreadTestData):
     def test_recovery_leaves_spread_hours_and_days_alone(self):
         consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
         hours = consumption_spike_spread.spread_hours(self.site.id, self.leg, datetime(2026, 11, 14), datetime(2026, 11, 17))
-        self.assertEqual((min(hours), max(hours), len(hours)), (GAP_FROM, CATCH_UP, 38))
+        self.assertEqual((min(hours), max(hours), len(hours)), (GAP_FROM, SPIKE_HOUR, 38))
         self.assertEqual(consumption_spike_spread.spread_days(self.site.id, self.leg, date(2026, 11, 13), date(2026, 11, 17)),
                          {D14, D15, D16})
 
-    def test_a_big_hour_after_a_gap_is_a_catch_up_not_a_meter_jump(self):
+    def test_a_big_hour_after_a_gap_is_a_spike_hour_not_a_meter_jump(self):
         rows = [(datetime(2026, 11, 16, h), 1.2) for h in range(0, 5)] + [(datetime(2026, 11, 16, 9), 43.6)]
         (spike,) = find_spikes(rows, datetime(2026, 11, 16), daily_baseline=36.72)
-        self.assertEqual(spike.kind, "catch_up")
+        self.assertEqual(spike.kind, "spike_hour")
         (spike,) = find_spikes(rows[:5] + [(datetime(2026, 11, 16, 5), 43.6)], datetime(2026, 11, 16), 36.72)
         self.assertEqual(spike.kind, "jump")  # no gap before it
 
 
-class CatchUpSpreadApiTests(SpreadTestData):
+class ConsumptionSpikeSpreadApiTests(SpreadTestData):
     def setUp(self):
         super().setUp()
         self.client = APIClient()
@@ -247,41 +247,41 @@ class CatchUpSpreadApiTests(SpreadTestData):
 
     def test_preview_apply_undo_history(self):
         body = {"site_id": self.site.id, "day": "2026/11/16", "legs": [str(self.leg)]}
-        preview = self.client.post("/api/catchUpSpread/", body, format="json")
+        preview = self.client.post("/api/consumptionSpikeSpread/", body, format="json")
         self.assertEqual(preview.status_code, 200)
-        self.assertEqual((preview.data["applied"], len(preview.data["catch_ups"]), preview.data["waiting"]),
+        self.assertEqual((preview.data["applied"], len(preview.data["spike_hours"]), preview.data["waiting"]),
                          (False, 1, []))
-        applied = self.client.post("/api/catchUpSpread/", {**body, "apply": True}, format="json")
+        applied = self.client.post("/api/consumptionSpikeSpread/", {**body, "apply": True}, format="json")
         self.assertTrue(applied.data["applied"])
         spread_id = applied.data["spreads"][0]["id"]
         self.assertEqual(applied.data["spreads"][0]["mode"], "manual")
-        self.assertEqual(CatchUpSpread.objects.get(id=spread_id).applied_by, "admin")
-        again = self.client.post("/api/catchUpSpread/", body, format="json")
-        self.assertEqual(again.data["catch_ups"], [])
+        self.assertEqual(ConsumptionSpikeSpread.objects.get(id=spread_id).applied_by, "admin")
+        again = self.client.post("/api/consumptionSpikeSpread/", body, format="json")
+        self.assertEqual(again.data["spike_hours"], [])
         (listed,) = again.data["applied_spreads"]
         self.assertEqual((listed["id"], listed["aisle_name"], listed["hours"], listed["original_kwh"], listed["mode"]),
                          (spread_id, "F1-Outward&Hub area", 38, 43.6, "manual"))
         self.assertTrue(listed["can_undo"])
         self.assertEqual(listed["empty_hours"], 37)
-        history = self.client.post("/api/catchUpSpread/", {"site_id": self.site.id, "history": True,
+        history = self.client.post("/api/consumptionSpikeSpread/", {"site_id": self.site.id, "history": True,
                                                            "from": "2026/11/01", "to": "2026/11/30"}, format="json")
         self.assertEqual(history.data["count"], 1)
         self.assertEqual(len(history.data["spreads"][0]["hours_detail"]), 38)
-        undone = self.client.post("/api/catchUpSpread/", {"undo": spread_id}, format="json")
+        undone = self.client.post("/api/consumptionSpikeSpread/", {"undo": spread_id}, format="json")
         self.assertEqual(undone.data["hours_reverted"], 37)
-        after = self.client.post("/api/catchUpSpread/", body, format="json")
-        self.assertEqual((len(after.data["catch_ups"]), after.data["applied_spreads"]), (1, []))
+        after = self.client.post("/api/consumptionSpikeSpread/", body, format="json")
+        self.assertEqual((len(after.data["spike_hours"]), after.data["applied_spreads"]), (1, []))
 
     def test_permissions_and_errors(self):
         other = APIClient()
         other.force_authenticate(User.objects.create(username="customer", UserType=4))
-        self.assertEqual(other.post("/api/catchUpSpread/", {"site_id": self.site.id, "day": "2026/11/16"},
+        self.assertEqual(other.post("/api/consumptionSpikeSpread/", {"site_id": self.site.id, "day": "2026/11/16"},
                                     format="json").status_code, 403)
-        bad = self.client.post("/api/catchUpSpread/", {"site_id": self.site.id, "day": "16-11-2026"}, format="json")
+        bad = self.client.post("/api/consumptionSpikeSpread/", {"site_id": self.site.id, "day": "16-11-2026"}, format="json")
         self.assertEqual(bad.status_code, 400)
-        none = self.client.post("/api/catchUpSpread/", {"site_id": self.site.id, "day": "2026/11/14", "apply": True},
+        none = self.client.post("/api/consumptionSpikeSpread/", {"site_id": self.site.id, "day": "2026/11/14", "apply": True},
                                 format="json")
-        self.assertEqual(none.data["error"], "no catch-up hour to spread")
-        too_long = self.client.post("/api/catchUpSpread/", {"site_id": self.site.id, "history": True,
+        self.assertEqual(none.data["error"], "no spike hour to spread")
+        too_long = self.client.post("/api/consumptionSpikeSpread/", {"site_id": self.site.id, "history": True,
                                                             "from": "2026/01/01", "to": "2026/11/30"}, format="json")
         self.assertEqual(too_long.status_code, 400)

@@ -7,7 +7,7 @@ path uses them.
 | Rule | Function (`wareApp/models/cleaning.py`) | Since |
 |---|---|---|
 | 1. 10,000 kWh glitch limit | `reading_capped`, `cap_reading`, `cap_reading_row` | 2026-11-03 |
-| 2. Spike hours left out of the day total | `hour_counts_in_day` | 2026-11-05 |
+| 2. Spikes left out of the day total | `hour_counts_in_day` | 2026-11-05 |
 
 ## Site types
 
@@ -58,7 +58,7 @@ protected. Hourly recovery and batch updates did not cap at all.
 **Stored data.** Existing rows above 10,000 kWh (about 1,155 hourly and 83
 daily, on test and main) were not changed, on hold until the manager decides.
 
-## Rule 2: spike hours are left out of the day total
+## Rule 2: spikes are left out of the day total
 
 **Rule.** On saving and submetering sites, when an aisle's hours are added up
 into its day total, an hour that is **bigger than the aisle's whole daily
@@ -85,9 +85,9 @@ are spikes.
 | **Day total (22 normal hours)** | **4.17** |
 | Day saving (57.7 - 4.17) | 53.53 |
 
-**Catch-up hours** (the first hour after a gateway gap) carry the real energy of
+**Spike hours** (the first hour after a gateway gap) carry the real energy of
 the missed hours, so they are counted. Only if a gap is so long that the
-catch-up hour is bigger than the whole daily baseline (about a day or more of
+spike hour is bigger than the whole daily baseline (about a day or more of
 missed data) is it treated as a spike and left out.
 
 **Paths that add up a day from its hours**
@@ -105,20 +105,20 @@ rule 2 cannot apply there (rule 1 does).
 **Alarms (since 2026-11-16).** High Consumption and Bypassed are **verified
 from the hourly rows, not from the stored daily total**
 (`mqtt/services/consumption_alarms.py` `verified_day_total`): the day's hours
-are added up and every spike hour is left out - a meter jump, or a catch-up
+are added up and every spike hour is left out - a meter jump, or a spike hour
 after a gap, which is found by looking back into the two previous days' hours
-(a gap that started yesterday). A stored daily total can still hold a catch-up
+(a gap that started yesterday). A stored daily total can still hold a spike hour
 (e.g. a daily row copied from main's old code), so it only triggers the check
 during the day. A day without any hourly row (stored by a daily recovery
 packet) cannot be verified and uses the stored total. The alarm e-mail shows
-"Counted from hourly data (kWh)" and the spike hours not counted.
+"Counted from hourly data (kWh)" and the spikes not counted.
 
 Case that led to it: site 114 (Myntra BGLR Inventory), F1-Outward&Hub area,
 16 Nov. The gateway stored nothing from 14 Nov 20:00 to 16 Nov 08:00; the
 09:00 hour carried the gap (43.60 kWh). A daily total copied from main (54.56,
 old code) raised a false Bypassed on test; from the hours the day is 11.40 kWh,
 below the 36.72 kWh baseline. To move such energy to the days it belongs to,
-use the catch-up spread (see [CATCH_UP_SPREAD.md](CATCH_UP_SPREAD.md)).
+use the consumption spike spread (see [CONSUMPTION_SPIKE_SPREAD.md](CONSUMPTION_SPIKE_SPREAD.md)).
 
 **Dashboard note.** On a day with a spike hour, the day total does not equal a
 manual sum of the 24 hourly bars. The difference is exactly the spike hour(s),

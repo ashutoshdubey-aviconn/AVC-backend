@@ -167,13 +167,13 @@ COMPARE = [
      "Impossible readings on hold",
      "Ours", "Silently zeroes data, and inconsistently.",
      "Medium", "Keep ours."),
-    ("C13", "Consumption", "Catch-up after a data gap, spikes",
-     "No catch-up spread, no spike detection, no recovery status.",
+    ("C13", "Consumption", "Spike hour after a data gap, spikes",
+     "No consumption spike spread, no spike detection, no recovery status.",
      "-", "-",
-     "Catch-up spread (manual, 5-day undo, history; night auto spread removed 25 Nov), spike vs meter-jump alarms, sync / recovery status APIs.",
-     "wareApp/consumption_spike_spread.py; wareApp/views/catch_up.py; wareApp/views/sync_status.py",
+     "Consumption spike spread (manual, 5-day undo, history; night auto spread removed 25 Nov), spike vs meter-jump alarms, sync / recovery status APIs.",
+     "wareApp/consumption_spike_spread.py; wareApp/views/consumption_spike_spread.py; wareApp/views/sync_status.py",
      "plan() preview with clear / manual-required checks; apply() and undo() by a Super Admin",
-     "Ours", "Without it a gateway catch-up shows as one huge hour.",
+     "Ours", "Without it a gateway spike hour shows as one huge hour.",
      "Medium", "Keep ours."),
     ("C14", "Database", "Hourly index",
      "Two identical 4-column indexes (one partial on is_visible) on site, leg, reading_from, reading_to.",
@@ -228,14 +228,14 @@ COMPARE = [
      "types 15 -> offline, 16 -> modbus_issue",
      "Ours", "Outages go unnoticed.",
      "Medium", "Keep ours."),
-    ("C20", "Alarms", "Fuel Drain and Mains Higher Consumption",
+    ("C20", "Alarms", "Fuel Drain and Mains High Consumption",
      "raise_fuel_drain_alarm and raise_mains_higher_consumption_alarm implemented.",
      "wareApp/services/alarm_service.py:270, :294",
      "def raise_mains_higher_consumption_alarm(cls, site, load_val, power_source='MAINS SUPPLY', ...)",
-     "Fuel Drain active; Mains Higher Consumption, DG Overtime, Fuel Under Level defined but not raised.",
+     "Fuel Drain active; Mains High Consumption, DG Overtime, Fuel Under Level defined but not raised.",
      "docs/alarms/ALARM_CATALOGUE.xlsx",
      "",
-     "His", "He has the rule for Mains Higher Consumption.",
+     "His", "He has the rule for Mains High Consumption.",
      "Low", "Port the rule into our single table (agree the threshold first)."),
     ("C21", "Alarms", "Dashboard APIs: summary, live feed, acknowledge, daily digest",
      "get_dashboard_summary, get_live_alarms_feed, acknowledge_alarm, generate_daily_digest_data + views.",
@@ -407,7 +407,7 @@ PORT = [
     ("Alarm dashboard summary", "alarm_service.py:454 get_dashboard_summary", "views/alarms.py", "Counts by type / priority / site from AlarmNotifications", "-", "Small", "Medium"),
     ("Daily digest e-mail", "alarm_service.py:609, email_service.py:151 / :255, tasks/alarm_tasks.py:96", "mqtt/services/notifications.py + Celery beat", "Digest of non-urgent alarms once a day to the software team", "Notification priority", "Medium", "Medium"),
     ("Notification priority", "email_service.py:31-105 NotificationPolicy", "mqtt/services/alarm_policy.py, AlarmSetting", "Priority per alarm type; immediate e-mail only above a level; rest to digest; emergencies always", "Team agrees priorities", "Medium", "Medium"),
-    ("Mains Higher Consumption alarm", "alarm_service.py:294", "mqtt/services/alarms.py (type 5)", "Raise into the single table with our repeat rule; threshold in AlarmSetting", "Rule / threshold agreed", "Small", "Medium"),
+    ("Mains High Consumption alarm", "alarm_service.py:294", "mqtt/services/alarms.py (type 5)", "Raise into the single table with our repeat rule; threshold in AlarmSetting", "Rule / threshold agreed", "Small", "Medium"),
     ("acks_late for MQTT tasks (new 25 Nov)", "mqtt_pipeline/tasks/*_task.py acks_late=True", "wareApp/tasks.py process_mqtt_message", "acks_late=True + reject_on_worker_lost=True; idempotency key already stops double counting; test a worker kill", "-", "Small", "High"),
     ("Redis cache on the servers", "settings.py CACHES (django-redis)", "warehouse/settings.py (done in code: REDIS_URL)", "Set REDIS_URL in .env on test and main; then site cache / cooldown / idempotency are shared", "Redis on test", "Small", "High"),
     ("Bulk RawLoadData writes (idea)", "buffer.py:151 + flush_task.py", "wareApp/load_data/raw.py", "Batch queue on RabbitMQ like consumption_batch, one transaction, dead letters; no drop limits", "-", "Medium", "Medium"),
@@ -541,7 +541,7 @@ def build():
     r = r + len(summary) + 2
     ws.cell(row=r, column=1, value="Verdict").font = Font(name=FONT, bold=True, size=12)
     verdict = ("Keep our code as the base and port his good parts onto it: alarm acknowledge, live feed, "
-               "dashboard summary, daily digest, notification priority, Mains Higher Consumption, acks_late on "
+               "dashboard summary, daily digest, notification priority, Mains High Consumption, acks_late on "
                "the MQTT task, Redis cache on the servers, typed Enums, type hints, Docker. Take his bulk LoadData writes as an idea and build it on RabbitMQ with dead "
                "letters. Do not deploy his pipeline, consumption handler, auth views, placeholder views, "
                "migrations or settings as they are.")

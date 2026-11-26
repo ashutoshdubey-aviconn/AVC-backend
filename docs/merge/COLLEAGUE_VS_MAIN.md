@@ -27,7 +27,7 @@ For his code compared with **our branch**, see [COLLEAGUE_CODE_REVIEW.md](COLLEA
 | **DG fuel** | `dg_fuel/` package (8 modules) + `fuel_providers.py`: Loconav / Roadcast polling, sessions, dedupe, Fuel Drain alarm, per-aisle fuel | Older fuel scripts + `services/fuel_service.py`; no `dg_fuel/` package | The DG fuel v2 system stops: its models' fields (`dg_fuel_enabled`, `dg_fuel_provider`, `fuel_data_source`, ...) are not in his models, and `DgFuelConsumptionDataApi_new` goes from 241 lines to 8 (last 100 raw rows, no units per litre) |
 | **LoadData** | `load_data/` package (parser, raw, rollups, monthly, handler) | Redis `mqtt_pipeline` handlers + 13 Celery beat flush tasks (every 2–300 s) | Main's LoadData update is replaced by his pipeline: a different design, not tested on main's load |
 | **Recovery / MQTT routing** | `recovery/` package, `mqtt/routing.py`, `mqtt/topics.py`, `v1/recovery/`, `upload/` | Recovery inside his `mqtt_pipeline` | These go; `v1/recovery/` and `upload/` routes disappear |
-| **Alarms** | Same alarm types; Fuel Drain raised by `dg_fuel/sessions.py` | Same alarm types; `AlarmService` raises all 7 incl. **Mains Higher Consumption**; dashboard summary / live / acknowledge / digest; HIGH-only e-mail, 6 h cooldown | Gains: Mains Higher Consumption, acknowledge, digest. Losses: none of the alarm types |
+| **Alarms** | Same alarm types; Fuel Drain raised by `dg_fuel/sessions.py` | Same alarm types; `AlarmService` raises all 7 incl. **Mains High Consumption**; dashboard summary / live / acknowledge / digest; HIGH-only e-mail, 6 h cooldown | Gains: Mains High Consumption, acknowledge, digest. Losses: none of the alarm types |
 | **DB** | Migrations `0001`–`0076`, 48 models | Migrations `0001` + his own `0002`–`0032`, 47 models | His migrations can't run on main's DB (different `0002`...). His models drop `HomeGatewayStatus` and the DG fuel fields; `MeterDisconnectionEvent.meter_id` is no longer unique and `status` shrinks to 20 chars |
 | **Login / passwords** | `LoginApi` with rate limit; change / reset / forgot use base64 passwords and `result` / `msg` | Login works with base64 or plain, but **no rate limit**, and logging in **re-activates a deactivated user**; change / reset / forgot use other fields and keys | The frontend's change-password, reset and forgot-password screens break; disabled users can get back in; **his `forgot/` stores the fixed OTP `1234` and `reset/` accepts it: anyone can take over any account** |
 | **Code layout** | One `views.py` (legacy) + our packages | `views/` split by area, `services/`, `constants.py` Enums, Docker, 44 tests | Cleaner layout, but see the contract problems above |
@@ -82,7 +82,7 @@ The quickest real test would be his code against a copy of main's DB, with the f
 - Alarms:
   - dashboard summary / live / acknowledge / daily digest APIs;
   - notification policy (HIGH-only immediate e-mail, 6 h cooldown, digest);
-  - Mains Higher Consumption raised;
+  - Mains High Consumption raised;
   - `acknowledged` fields.
 - Code layout: views split by area, `services/`, typed constants, Docker files, 44 tests.
 - Redis cache and a buffered MQTT pipeline (fewer DB writes per packet). Not load-tested.
@@ -96,7 +96,7 @@ His code can't replace main's code as it is:
 4. Login has no rate limit and re-activates disabled users.
 5. Credentials are committed in his repo (see [COLLEAGUE_CODE_REVIEW.md](COLLEAGUE_CODE_REVIEW.md)).
 
-What he added (alarms dashboard, notification policy, Mains Higher Consumption, layout, Docker, tests) is worth having.
+What he added (alarms dashboard, notification policy, Mains High Consumption, layout, Docker, tests) is worth having.
 It should be ported onto main's line of code, which is our `full-optimization-v2`: main's code plus the fixes since.
 It should not go the other way round. Same recommendation as in the review.
 

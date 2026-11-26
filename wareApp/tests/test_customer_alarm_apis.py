@@ -52,16 +52,16 @@ class CustomerAlarmApiTests(TestCase):
         body = self.post("/api/alarmListOnCustomerPage/", {"id": self.customer.id})
         rows = {row["site_id"]: row for row in body["data"]}
         self.assertEqual(set(rows), {self.site.id, self.other.id})
-        self.assertEqual(rows[self.site.id]["alarms"], {"Bypassed": 1, "Gateway Disconnected": 1})
+        self.assertEqual(rows[self.site.id]["alarms"], {"Bypassed (No Saving)": 1, "Gateway Disconnected": 1})
         self.assertEqual(rows[self.site.id]["total_alarm_count"], 2)
         self.assertEqual(rows[self.site.id]["site_type"], "WH_Energy_Saving")
         self.assertEqual(set(rows[self.site.id]), {"site_id", "site_name", "alarms", "total_alarm_count", "site_type"})
 
     def test_customer_page_graph(self):
         body = self.post("/api/getCustAlarmGraph/", {"id": self.customer.id})
-        self.assertEqual(body["alarm_name_list"], ["Bypassed", "Gateway Disconnected"])
+        self.assertEqual(body["alarm_name_list"], ["Bypassed (No Saving)", "Gateway Disconnected"])
         self.assertEqual(body["Data"], [
-            {"name": "Bypassed", "data": [1], "type": "column"},
+            {"name": "Bypassed (No Saving)", "data": [1], "type": "column"},
             {"name": "Gateway Disconnected", "data": [2], "type": "column"},
         ])
 
@@ -69,7 +69,7 @@ class CustomerAlarmApiTests(TestCase):
         body = self.post("/api/alarmListOnSitePage/", {"site_id": self.site.id})
         self.assertEqual(len(body["data"]), 2)  # the closed Bypassed is left out
         names = {row["alarm_type"]: row for row in body["data"]}
-        self.assertEqual(names["Bypassed"]["object_name"], "HDR-GF")
+        self.assertEqual(names["Bypassed (No Saving)"]["object_name"], "HDR-GF")
         self.assertEqual(names["Gateway Disconnected"]["object_name"], 1)
         self.assertEqual(names["Gateway Disconnected"]["alarm_priority"], "High")
         self.assertEqual(names["Gateway Disconnected"]["created_date"], "06-11-2026")

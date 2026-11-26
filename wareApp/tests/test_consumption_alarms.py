@@ -200,7 +200,7 @@ class IntradayBypassTests(TestCase):
         self.assertEqual(self.bypassed(), [datetime(2026, 10, 15)])
         self.assertEqual(AlarmNotifications.objects.get(Alarm_type=11).Alarm_priority, 0)  # High
         self.assertEqual(notify.call_count, 1)
-        self.assertEqual(notify.call_args.args[1], "Bypassed Alarm")
+        self.assertEqual(notify.call_args.args[1], "Bypassed (No Saving) Alarm")
         self.assertIn("during the day, 16:30", AlarmNotifications.objects.get().to_do)
 
     def test_next_day_is_a_new_alarm_and_e_mailed_again(self, notify):
@@ -229,7 +229,7 @@ class IntradayBypassTests(TestCase):
 
 @patch("wareApp.mqtt.services.consumption_alarms.notify")
 class UnreliableDataTests(TestCase):
-    """Spike hours do not count; no Bypassed / High on a Meter Reading Issue day."""
+    """Spikes do not count; no Bypassed / High on a Meter Reading Issue day."""
 
     def setUp(self):
         cache.clear()
@@ -334,7 +334,7 @@ class SavingSiteSpikeTests(TestCase):
 class VerifiedFromHourlyDataTests(TestCase):
     """Bypassed / High are verified from the hourly rows incl. yesterday's,
     not from the stored daily row (decided 2026-11-16; site 114, 16 Nov:
-    a daily row copied from main still held a 43.6 kWh catch-up)."""
+    a daily row copied from main still held a 43.6 kWh spike hour)."""
 
     def setUp(self):
         cache.clear()
@@ -359,7 +359,7 @@ class VerifiedFromHourlyDataTests(TestCase):
                 unit_consumption=kwh, reading_from=start, reading_to=start.replace(minute=59, second=59),
             )
 
-    def test_copied_daily_total_with_a_catch_up_raises_nothing(self, notify):
+    def test_copied_daily_total_with_a_spike_hour_raises_nothing(self, notify):
         copied = 43.60 + 9 * 1.2  # what main's daily row said
         self.assertFalse(check_intraday_bypass(self.site, self.aisle, DAY, copied, now=datetime(2026, 10, 15, 17, 22)))
         day = DailySiteReading.objects.create(
@@ -374,4 +374,4 @@ class VerifiedFromHourlyDataTests(TestCase):
         cache.clear()
         self.assertTrue(check_intraday_bypass(self.site, self.aisle, DAY, 100.0, now=datetime(2026, 10, 15, 23, 59)))
         alarm = AlarmNotifications.objects.get(Alarm_type=11)
-        self.assertIn("consumption so far=50.80", alarm.to_do)  # 9 x 1.2 + 5 x 8, the catch-up left out
+        self.assertIn("consumption so far=50.80", alarm.to_do)  # 9 x 1.2 + 5 x 8, the spike hour left out

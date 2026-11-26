@@ -395,7 +395,7 @@ if CONSUMPTION_SPIKE_CHECK_SECONDS > 0:
         "options": {"queue": "queue2_processing", "expires": max(CONSUMPTION_SPIKE_CHECK_SECONDS - 10, 10)},
     }
 
-# Automatic catch-up spread: removed 2026-11-25 (declined by the team lead); spreading is manual only.
+# Automatic consumption spike spread: removed 2026-11-25 (declined by the team lead); spreading is manual only.
 
 # Closing resolved alarms (wareApp/mqtt/services/alarm_closer.py).
 ALARM_CLOSE_CHECK_SECONDS = config("ALARM_CLOSE_CHECK_SECONDS", default=300, cast=int)

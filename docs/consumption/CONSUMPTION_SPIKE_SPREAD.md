@@ -1,11 +1,13 @@
-# Catch-up spread
+# Consumption spike spread
 
-**Renamed 2026-11-25:** backend module `wareApp/consumption_spike_spread.py` (was `catch_up_spread.py`), tests `test_consumption_spike_spread.py`, frontend `consumption-spike-spread.component` (`<app-consumption-spike-spread>`, was `catch-up-spread`). API `/api/catchUpSpread/`, model `CatchUpSpread` and its table are unchanged.
+**Renamed 2026-11-25:** backend module `wareApp/consumption_spike_spread.py` (was `catch_up_spread.py`), tests `test_consumption_spike_spread.py` (was `test_catch_up_spread.py`), frontend `consumption-spike-spread.component` (`<app-consumption-spike-spread>`, was `catch-up-spread`).
+
+**Renamed 2026-11-26 (team did not understand "catch-up"):** the big first hour after a data gap is now a **spike hour** everywhere. API `/api/catchUpSpread/` → `/api/consumptionSpikeSpread/`; view `views/catch_up.py` → `views/consumption_spike_spread.py` (`ConsumptionSpikeSpreadApi`); model `CatchUpSpread` → `ConsumptionSpikeSpread` (table `wareApp_catchupspread` → `wareApp_consumptionspikespread`); fields `catch_up_at` → `spike_at` (spread and `RecoveryMonitor`, also in the `recoveryHistory/` answer); response key `catch_ups` → `spike_hours`; `hours_detail` kind `catch_up` → `spike_hour` (old rows rewritten); alarm text `catch-up: carries …` → `spike hour: carries …` (alarms raised before stay as written, the frontend matches both); this doc was `CATCH_UP_SPREAD.md`. Migration 0116 (rename only, reversible). Behaviour unchanged.
 
 Since 2026-11-16, reworked 2026-11-20 (rules agreed with the user); the automatic night spread was
 removed on 2026-11-25 (declined by the team lead): **spreading is manual only**. Code:
-`wareApp/consumption_spike_spread.py`, API `CatchUpSpreadApi` in `wareApp/views/catch_up.py`,
-models `CatchUpSpread` (migrations 0114, 0115) and `RecoveryMonitor.error_hours` (0115).
+`wareApp/consumption_spike_spread.py`, API `ConsumptionSpikeSpreadApi` in `wareApp/views/consumption_spike_spread.py`,
+models `ConsumptionSpikeSpread` (migrations 0114, 0115, 0116) and `RecoveryMonitor.error_hours` (0115).
 Frontend: site page → **Consumption Spike Spread** (button was “Spread catch-up” until 25 Nov) (`consumption-spike-spread.component`).
 
 ## Why
@@ -16,22 +18,22 @@ in **one hour**. Example: site 114 Myntra BGLR Inventory, F1-Outward&Hub area: h
 19:00, nothing on 15 Nov, then **16 Nov 09:00 = 43.60 kWh** (≈ 37 missing hours × 1.18 kWh). The
 energy is real but on the wrong hours and days: 15 Nov shows 0, 16 Nov looks like a Bypassed day.
 
-Site 114 on main, 1 Sep – 20 Nov: 863 such catch-up hours on its 38 aisles (469 gaps ≤ 6 h, 264 of
+Site 114 on main, 1 Sep – 20 Nov: 863 such spike hours on its 38 aisles (469 gaps ≤ 6 h, 264 of
 7–24 h, 130 of 1–7 days); in 798 the share per hour is 0.5–2 × the aisle's normal hour, i.e. the hour
 really carries the missing hours' energy (analysis: `.work/spread_114_analysis/`).
 
-## What is a catch-up (the proof)
+## What is a spike hour (the proof)
 
 * The hour before the gap has **real data**.
 * The gap is hours **without a row**, or hours stored as **0 because the gateway answered ERROR404**
   during recovery (no data on the gateway). Which hours were ERROR404 is kept on the recovery request
   (`RecoveryMonitor.error_hours`, since 20 Nov; for older requests: the run of 0 kWh hours right before
-  the recorded catch-up hour, at most `error_slots` long). **Real 0 kWh hours are never taken.**
+  the recorded spike hour, at most `error_slots` long). **Real 0 kWh hours are never taken.**
 * The first hour after the gap is more than **3 × the aisle's normal hour** (median of the non-zero
   hours of the 7 days before the gap).
 * A normal-sized first hour after a gap is **genuine**: nothing is spread (the gap stays as it is).
 
-The Consumption Spike alarm (17) uses the same proof: since 20 Nov a big hour after a gap is a catch-up
+The Consumption Spike alarm (17) uses the same proof: since 20 Nov a big hour after a gap is a spike hour
 even when it is above the whole daily baseline (before, it was called a "meter jump"), and ERROR404
 hours count as gap. A big hour **without** a gap is a meter jump: never spread, e-mailed as a
 Consumption Spike alarm.
@@ -41,7 +43,7 @@ Consumption Spike alarm.
 Only when all of these hold (else it is listed under **Waiting for sync / recovery** with the reason):
 
 1. the aisle is **synced** again (`AisleSyncRecoveryStatus`: healthy or recovered);
-2. the **hour after** the catch-up has arrived;
+2. the **hour after** the spike hour has arrived;
 3. **recovery** of the gap has ended (no open request for the aisle).
 
 The gap start must be known: a real reading in the 31 days before (else **not spreadable**).
@@ -50,7 +52,7 @@ The gap start must be known: a real reading in the 31 days before (else **not sp
 
 | Check | Clear | Otherwise |
 |---|---|---|
-| Share per hour | ≤ 3 × the normal hour | "probably more than a catch-up (meter jump?)" |
+| Share per hour | ≤ 3 × the normal hour | "probably more than a spike hour (meter jump?)" |
 | Spread day (share × 24) vs the aisle's daily average (median of the non-zero days in the 14 days before the gap) | 0.5–1.5 × | "a spread day would be X kWh, the aisle's daily average is Y kWh" |
 | Daily average known | yes | "no daily average before the gap" |
 
@@ -66,17 +68,17 @@ after    14 Nov … 19:00 1.2 │ 20:00 … 08:00: 37 hours of 1.147            
 share = 43.60 / (37 gap hours + 1) = 1.147 kWh (flat)
 ```
 
-One transaction per catch-up:
+One transaction per spike hour:
 
-* every gap hour (created where there is no row, updated where it is an ERROR404 0) and the catch-up
+* every gap hour (created where there is no row, updated where it is an ERROR404 0) and the spike hour
   hour get the share, with the aisle's hourly baseline and saving; they are **real readings** (no
   estimated mark);
 * **hourly and daily** of every touched day are recalculated (a missing day such as 15 Nov is created);
 * that day's Consumption Spike alarm is closed: "Spread (manual): 09:00 43.60 kWh over 38 h
-  from 14 Nov 20:00 (catch-up)";
-* a `CatchUpSpread` row records site, aisle, catch-up hour, original kWh, gap, hours, share, **mode**
+  from 14 Nov 20:00 (spike hour)";
+* a `ConsumptionSpikeSpread` row records site, aisle, spike hour, original kWh, gap, hours, share, **mode**
   (manual, with the user; old rows from 20–23 Nov may say automatic), when, and **one line per hour** (`hours_detail`: hour, kind
-  `empty` / `no_data` / `catch_up`, kWh before, kWh after).
+  `empty` / `no_data` / `spike_hour`, kWh before, kWh after).
 
 Total energy does not change.
 
@@ -86,12 +88,12 @@ hours and days alone (`spread_hours` / `spread_days`); only a future manual sync
 ## Undo (5 days)
 
 Possible for **5 days** after the spread (`undo_until`), then the link shows "closed" and the API
-refuses. Undo uses the per-hour record: created hours removed, ERROR404 hours back to 0, the catch-up
+refuses. Undo uses the per-hour record: created hours removed, ERROR404 hours back to 0, the spike hour
 hour back to its original kWh, days recalculated.
 
 ## Automatic spread (removed 2026-11-25)
 
-From 20 to 25 Nov a Celery beat task (`auto_spread_catch_ups`, 19:00–11:00 and all Sunday) spread clear
+From 20 to 25 Nov a Celery beat task (`auto_spread_spike_hours`, 19:00–11:00 and all Sunday) spread clear
 cases by itself and e-mailed the doubtful ones to the software team. The team lead declined automatic
 spreading, so on 25 Nov the task, its beat entry, the `CATCH_UP_AUTO_*` settings, `auto_spread` /
 `in_auto_window` and their 3 tests were removed. The `mode` field keeps the value `automatic` so the
@@ -99,7 +101,7 @@ spreads it made (50 on test, 20–23 Nov) still show in the history and can be u
 
 ## API
 
-`POST /api/catchUpSpread/` (token, Super_Admin; others get 403)
+`POST /api/consumptionSpikeSpread/` (token, Super_Admin; others get 403)
 
 | Request | Meaning |
 |---|---|
@@ -114,8 +116,8 @@ Preview response (shortened):
 ```json
 {
   "status": 200, "applied": false,
-  "catch_ups": [
-    {"leg_id": "692", "aisle_name": "F1-Outward&Hub area", "catch_up_at": "2026/11/16 09:00", "kwh": 43.6,
+  "spike_hours": [
+    {"leg_id": "692", "aisle_name": "F1-Outward&Hub area", "spike_at": "2026/11/16 09:00", "kwh": 43.6,
      "gap_from": "2026/11/14 20:00", "gap_to": "2026/11/16 08:00", "missing_hours": 37,
      "empty_hours": 37, "no_data_hours": 0, "share_kwh": 1.147, "normal_hour_kwh": 1.2,
      "spread_day_kwh": 27.54, "daily_average_kwh": 27.5,
@@ -130,7 +132,7 @@ Preview response (shortened):
 }
 ```
 
-Apply adds `"applied": true, "spreads": [{"id", "leg_id", "catch_up_at", "hours", "share_kwh", "mode"}]`.
+Apply adds `"applied": true, "spreads": [{"id", "leg_id", "spike_at", "hours", "share_kwh", "mode"}]`.
 Undo returns `{"status": 200, "undone": 12, "hours_reverted": 37}`. Errors: HTTP 400 `{"error": ...}`
 (bad day, unknown site / leg / spread, nothing to spread, changed since the preview, already undone,
 undo after 5 days, history longer than 92 days).
@@ -139,11 +141,11 @@ undo after 5 days, history longer than 92 days).
 
 Site page → **Consumption Spike Spread** (or **Spread…** on a Consumption Spike row):
 
-1. Day picker → table of catch-ups to spread: gap (with "N without data · M ERROR404"), share, normal
+1. Day picker → table of spike hours to spread: gap (with "N without data · M ERROR404"), share, normal
    hour, day totals before → after; **Manual spread required** tag and reason on doubtful rows (not
    ticked).
 2. **Waiting for sync / recovery** and **cannot be spread** lists with the reason.
-3. Tick → **Spread N catch-up hour(s)…** → inline confirmation.
+3. Tick → **Spread N spike hour(s)…** → inline confirmation.
 4. **Spread on this day**: each spread as **Manual · user** (old ones may show **Automatic**), Undo with "until …" for 5
    days, then "closed (5 days passed)".
 5. **History**: date range, every spread (manual / automatic, undo state); click the hours to see each
@@ -156,7 +158,7 @@ real hours, recalculates 14 / 15 / 16 Nov, keeps the total energy, closes the sp
 hour; undo within 5 days and refused after; ERROR404 hours are the gap (and the older-request
 fallback); real 0 kWh hours are not a gap; waiting until synced / recovered / next hour in; daily-
 average and meter-jump doubts; recovery leaves spread hours and days alone; a big hour after a gap is a
-catch-up, not a meter jump; API preview / apply / undo / history, permissions and errors. Frontend:
+spike hour, not a meter jump; API preview / apply / undo / history, permissions and errors. Frontend:
 `consumption-spike-spread.component.spec.ts`.
 
 ## Rolling back

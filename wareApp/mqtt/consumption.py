@@ -328,7 +328,7 @@ class _BaselineMemo:
 
 
 def _counted_hours(site, leg_id, day, daily_baseline):
-    """The day's hourly rows that count in its total: spike hours (above the
+    """The day's hourly rows that count in its total: spikes (above the
     whole daily baseline on saving / submetering sites, see
     models.hour_counts_in_day) are left out; the rows themselves are kept.
 
@@ -352,7 +352,7 @@ def _daily_total_from_hourly(site, leg_id, day, daily_baseline=None):
     The daily row always equals what the hourly rows say. (Previously each
     packet added its new units to the day and the day was re-summed only at
     the hour change, so the two drifted apart whenever a packet's units did
-    not match the hour total.) Spike hours are not counted (_counted_hours).
+    not match the hour total.) Spikes are not counted (_counted_hours).
 
     Origin: Ashu
     """

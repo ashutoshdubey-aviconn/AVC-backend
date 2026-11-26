@@ -17,7 +17,7 @@ ERROR404 slots mean the gateway has no data for that hour (it was down). They
 are stored as 0 (agreed rule), count as resolved during verification, and set
 ``has_data_loss`` on the status. The first hour with data after them carries
 the whole outage's consumption (the meter's cumulative difference) and is
-recorded as ``RecoveryMonitor.catch_up_at`` so alarms can skip it.
+recorded as ``RecoveryMonitor.spike_at`` so alarms can skip it.
 """
 
 import logging
@@ -335,7 +335,7 @@ class RecoveryStatusService:
         return monitor
 
     def record_applied(self, monitor, scope, slots):
-        """Rows are written: count, mark the catch-up hour, verify the gap.
+        """Rows are written: count, mark the spike hour, verify the gap.
 
         Origin: Ashu
         """
@@ -348,7 +348,7 @@ class RecoveryStatusService:
             set(monitor.error_hours or []) | {f"{slot.start:%Y-%m-%dT%H:%M:%S}" for slot in slots if slot.is_error}
         )
         monitor.applied_at = self.now
-        monitor.catch_up_at = self._catch_up_slot(monitor, slots)
+        monitor.spike_at = self._spike_hour_slot(monitor, slots)
         monitor.status = "applied"
 
         if monitor.recovery_type == DAILY_CONSUMPTION:
@@ -392,7 +392,7 @@ class RecoveryStatusService:
         return monitor
 
     @staticmethod
-    def _catch_up_slot(monitor, slots):
+    def _spike_hour_slot(monitor, slots):
         """First slot with data after the last ERROR404 slot (None if no errors).
 
         Origin: Ashu
@@ -435,26 +435,26 @@ class RecoveryStatusService:
 
 
 # ------------------------------------------------------------ no-data hours
-# ERROR404 hours are stored as 0 kWh rows, so they no longer look like a gap. A catch-up hour
-# after them is still a catch-up (decided 2026-11-20): these helpers tell them from real 0 kWh
+# ERROR404 hours are stored as 0 kWh rows, so they no longer look like a gap. A spike hour
+# after them is still a spike hour (decided 2026-11-20): these helpers tell them from real 0 kWh
 # hours (lights off at night), which must stay as they are.
 def no_data_monitors(site_ids, since, until=None):
-    """``{(site_id, leg_id): [(catch_up_at, error_slots, error_hours)]}``: hourly recoveries whose
-    gateway had no data for some hours, with their catch-up hour in [since, until).
+    """``{(site_id, leg_id): [(spike_at, error_slots, error_hours)]}``: hourly recoveries whose
+    gateway had no data for some hours, with their spike hour in [since, until).
 
     Origin: Ashu
     """
     rows = RecoveryMonitor.objects.filter(
         site_id__in=list(site_ids), recovery_type=HOURLY_CONSUMPTION, error_slots__gt=0,
-        catch_up_at__gte=since, leg_id__isnull=False,
+        spike_at__gte=since, leg_id__isnull=False,
     )
     if until is not None:
-        rows = rows.filter(catch_up_at__lt=until)
+        rows = rows.filter(spike_at__lt=until)
     found = {}
-    for site_id, leg_id, catch_up_at, error_slots, error_hours in rows.values_list(
-        "site_id", "leg_id", "catch_up_at", "error_slots", "error_hours"
+    for site_id, leg_id, spike_at, error_slots, error_hours in rows.values_list(
+        "site_id", "leg_id", "spike_at", "error_slots", "error_hours"
     ):
-        found.setdefault((site_id, str(leg_id)), []).append((catch_up_at, error_slots, error_hours or []))
+        found.setdefault((site_id, str(leg_id)), []).append((spike_at, error_slots, error_hours or []))
     return found
 
 
@@ -463,20 +463,20 @@ def no_data_hours(monitors, values):
 
     ``monitors``: that aisle's list from ``no_data_monitors``; ``values``: ``{hour start: kWh}``.
     Uses the ERROR404 hours kept on the request; for older requests (before 2026-11-20) the run
-    of 0 kWh hours right before the catch-up hour, at most ``error_slots`` long. An hour whose
+    of 0 kWh hours right before the spike hour, at most ``error_slots`` long. An hour whose
     value is no longer 0 (real data came later) is not counted.
 
     Origin: Ashu
     """
     hours = set()
-    for catch_up_at, error_slots, error_hours in monitors:
+    for spike_at, error_slots, error_hours in monitors:
         if error_hours:
             for text in error_hours:
                 hour = datetime.fromisoformat(text)
                 if values.get(hour) == 0:
                     hours.add(hour)
             continue
-        step = catch_up_at - HOUR
+        step = spike_at - HOUR
         while error_slots > 0 and values.get(step) == 0:
             hours.add(step)
             step -= HOUR

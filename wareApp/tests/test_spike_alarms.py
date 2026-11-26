@@ -62,7 +62,7 @@ class SpikeAlarmTests(TestCase):
         spike_alarms.scan(NOW)
         self.assertIn("meter jump", self.alarm().to_do)
 
-    def test_catch_up_names_the_gateway_alarm_of_the_gap(self, notify):
+    def test_spike_hour_names_the_gateway_alarm_of_the_gap(self, notify):
         self.hours([1.4] * 6, day=date(2026, 10, 29), first_hour=12)  # until 17:00 yesterday
         self.hours([34.23] + [1.4] * 8, first_hour=10)  # today 10:00 carries the gap
         AlarmNotifications.objects.create(
@@ -72,12 +72,12 @@ class SpikeAlarmTests(TestCase):
         )
         spike_alarms.scan(NOW)
         alarm = self.alarm()
-        self.assertIn("10:00 34.23 kWh (catch-up, 16 h gap from 29 Oct 18:00)", alarm.to_do)
+        self.assertIn("10:00 34.23 kWh (spike hour, 16 h gap from 29 Oct 18:00)", alarm.to_do)
         details = dict((row[0], row[1]) for row in notify.call_args.args[3])
         self.assertIn("16 missing hour(s) 29 Oct 18:00-09:00", details["F1-C-Section-EL 30 Oct 10:00"])
         self.assertIn("Gateway Disconnected: Gateway avc_spike_000001_1", details["F1-C-Section-EL 30 Oct 10:00"])
 
-    def test_catch_up_after_our_own_downtime(self, notify):
+    def test_spike_hour_after_our_own_downtime(self, notify):
         self.hours([1.4] * 6, day=date(2026, 10, 29), first_hour=12)
         self.hours([34.23] + [1.4] * 8, first_hour=10)
         MonitoringMarker.objects.create(name="mqtt_listener_started_at", at=datetime(2026, 10, 30, 9, 50))
@@ -97,7 +97,7 @@ class SpikeAlarmTests(TestCase):
         self.assertEqual(notify.call_count, 1)
 
     def test_small_hour_after_a_gap_is_not_a_spike(self, notify):
-        # Baseline 57.7 kWh/day -> a catch-up must be above 2 x 2.4 kWh.
+        # Baseline 57.7 kWh/day -> a spike hour must be above 2 x 2.4 kWh.
         self.hours([0.05] * 6, day=date(2026, 10, 29), first_hour=12)
         self.hours([0.19] + [0.05] * 8, first_hour=10)
         spike_alarms.scan(NOW)

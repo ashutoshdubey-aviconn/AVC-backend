@@ -91,6 +91,7 @@ Headers: `Authorization: Token <key>` (from `/api/login/`), `Content-Type: appli
 | `legs` | list of string | no | only these aisles (`leg_id`); default = all aisles of the site |
 | `overrides` | object `{leg_id: number}` | no | baseline per aisle the user changed |
 | `site_manager` | object `{name, contact, email}` | no | only non-empty fields are saved |
+| `operation_hours` | object `{hours, start, end}` | no | site NL operation hours (added 2026-11-26): `hours` 1-24, `start` / `end` `HH:MM` together, span = hours (may cross midnight); send it on preview too so the hourly column uses it. Empty fields on the screen = not sent (site keeps its hours); after Calculate the fields show the site's current hours |
 | `apply` | bool | no | `false` (default) = preview; `true` = save |
 
 Preview:

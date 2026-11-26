@@ -67,8 +67,8 @@ class HourlySiteReading(CleanReadingMixin, models.Model):
     reading_from = models.DateTimeField(blank=True, null=True)
     reading_to = models.DateTimeField(blank=True, null=True)
     is_visible = models.BooleanField(default=False)
-    # True for an hour created or changed by a catch-up spread (wareApp/consumption_spike_spread.py):
-    # its value is the catch-up hour's kWh shared over the gap, not a meter reading.
+    # True for an hour created or changed by a consumption spike spread (wareApp/consumption_spike_spread.py):
+    # its value is the spike hour's kWh shared over the gap, not a meter reading.
     is_estimated = models.BooleanField(default=False)
 
     class Meta:

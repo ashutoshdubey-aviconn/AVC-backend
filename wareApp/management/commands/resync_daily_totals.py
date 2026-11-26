@@ -8,7 +8,7 @@ every daily row that differs. Only days whose hourly rows are complete are
 changed (all 24 hours; today: every hour up to the previous one): with
 missing hours the sum would undercount, so those days are left alone and
 counted as "incomplete" (``--include-incomplete`` changes them too).
-Spike hours are left out of the sum, as in the live path: on saving /
+Spikes are left out of the sum, as in the live path: on saving /
 submetering sites an hour above the aisle's whole daily baseline (see
 models.hour_counts_in_day). Days with another implausible hourly value (meter
 glitch: over MAX_HOURLY_KWH on saving / submetering sites - never on
@@ -111,7 +111,7 @@ class Command(BaseCommand):
             }
             if not hourly:
                 continue
-            # Spike hours: above the whole daily baseline of their own day
+            # Spikes: above the whole daily baseline of their own day
             # (saving / submetering sites only, see hour_counts_in_day).
             big_hours = defaultdict(list)
             if reading_capped(site_obj):

@@ -11,8 +11,9 @@ Site.is_live / baseline_date, fill in the site manager). One API call
    Changes nothing (preview).
 2. ``apply`` (one transaction): SiteBaseline rows from ``effective_from``
    (an open previous baseline is closed the day before), the aisles active,
-   the site live with its baseline date, site manager details when given, and
-   ``backfill``.
+   the site live with its baseline date, site manager details when given, the
+   site's NL operation hours when given (``operation_hours``, added 2026-11-26),
+   and ``backfill``.
 3. ``backfill``: from ``effective_from`` to now, every daily row gets the
    baseline and saving (= baseline - consumption) and every hourly row its
    hourly baseline (services/baseline.py rule) and saving. Run again ~6 min
@@ -20,7 +21,9 @@ Site.is_live / baseline_date, fill in the site manager). One API call
    their cache (site_cache, CONFIG_CACHE_TTL).
 
 Days before ``effective_from`` are not touched; no alarm or e-mail is raised
-for backfilled days. See docs/consumption/BASELINE_SETUP.md.
+for backfilled days. Operation hours are a site setting, not dated: from the
+apply on, live hours of NL aisles use them; hours before ``effective_from``
+keep the hourly baseline they were stored with. See docs/consumption/BASELINE_SETUP.md.
 """
 
 import logging
@@ -42,6 +45,9 @@ logger = logging.getLogger(__name__)
 
 MAX_SAMPLE_DAYS = 31
 BATCH = 2000
+
+
+MAX_OPERATION_HOURS = 24
 
 
 class BaselineSetupError(ValueError):
@@ -67,6 +73,59 @@ def parse_day(value, name):
     raise BaselineSetupError(f"{name}: expected YYYY/MM/DD, got {value!r}")
 
 
+def _parse_time(value, name):
+    """Parses HH:MM (or HH:MM:SS) into a time; raises a clear error naming the field.
+
+    Origin: Ashu
+    """
+    if isinstance(value, time):
+        return value
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            return datetime.strptime(str(value).strip(), fmt).time()
+        except (TypeError, ValueError):
+            continue
+    raise BaselineSetupError(f"operation_hours.{name}: expected HH:MM, got {value!r}")
+
+
+def parse_operation_hours(value):
+    """``{"hours": int, "start": time | None, "end": time | None}`` from the request, or None when not
+    given. Hours 1-24; start and end come together, and their span must equal the hours (a window
+    may cross midnight, e.g. 20:00-08:00 = 12 h).
+
+    Origin: Ashu
+    """
+    if not value:
+        return None
+    if not isinstance(value, dict):
+        raise BaselineSetupError("operation_hours: expected {\"hours\": .., \"start\": \"HH:MM\", \"end\": \"HH:MM\"}")
+    try:
+        hours = int(value.get("hours"))
+    except (TypeError, ValueError):
+        raise BaselineSetupError("operation_hours.hours: a whole number of hours (1-24) is needed") from None
+    if not 1 <= hours <= MAX_OPERATION_HOURS:
+        raise BaselineSetupError("operation_hours.hours: must be between 1 and 24")
+    start, end = value.get("start"), value.get("end")
+    if bool(start) != bool(end):
+        raise BaselineSetupError("operation_hours: give both start and end, or neither")
+    if start:
+        start, end = _parse_time(start, "start"), _parse_time(end, "end")
+        span = ((end.hour * 60 + end.minute) - (start.hour * 60 + start.minute)) % (24 * 60) or 24 * 60
+        if span != hours * 60:
+            raise BaselineSetupError(
+                f"operation_hours: {start:%H:%M}-{end:%H:%M} is {span / 60:g} h, not {hours} h"
+            )
+    return {"hours": hours, "start": start or None, "end": end or None}
+
+
+def _hours_dict(hours, start, end):
+    """Operation hours as JSON: hours and HH:MM start / end (None when not set).
+
+    Origin: Ashu
+    """
+    return {"hours": hours, "start": f"{start:%H:%M}" if start else None, "end": f"{end:%H:%M}" if end else None}
+
+
 @dataclass
 class AislePlan:
     """Baseline plan for one aisle: the sampled daily kWh, their average, an optional manual override,
@@ -80,6 +139,7 @@ class AislePlan:
     override: float = None
     warnings: list = field(default_factory=list)
     working_hours: float = 24
+    hours: float = 24  # hours the daily baseline is spread over (24 for EL, else the NL operation hours)
 
     @property
     def value(self):
@@ -103,6 +163,8 @@ class AislePlan:
             "average": None if self.average is None else round(self.average, 2),
             "override": self.override,
             "baseline": None if self.value is None else round(self.value, 2),
+            "hours": self.hours,
+            "hourly_baseline": None if self.value is None or not self.hours else round(self.value / self.hours, 3),
             "warnings": self.warnings,
         }
 
@@ -120,6 +182,7 @@ class Plan:
     effective_from: date
     aisles: list
     errors: list = field(default_factory=list)
+    operation_hours: dict = None  # new NL operation hours (parse_operation_hours), None = keep the site's
 
     def as_dict(self):
         """The site plan as JSON for the baseline setup API.
@@ -134,12 +197,19 @@ class Plan:
             "effective_from": f"{self.effective_from:%Y/%m/%d}",
             "aisles": [aisle.as_dict() for aisle in self.aisles],
             "site_total": round(sum(a.value for a in self.aisles if a.value is not None), 2),
+            "operation_hours": {
+                "current": _hours_dict(self.site.nl_operation_hours, self.site.nl_operation_start_time,
+                                       self.site.nl_operation_end_time),
+                "new": None if self.operation_hours is None else _hours_dict(**self.operation_hours),
+            },
             "errors": self.errors,
         }
 
 
-def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides=None, today=None):
-    """Work out the baseline per aisle; changes nothing.
+def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides=None, today=None,
+         operation_hours=None):
+    """Work out the baseline per aisle (and the hourly baseline with the new operation hours when
+    given); changes nothing.
 
     Origin: Ashu
     """
@@ -156,6 +226,8 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
     if effective_from > today:
         raise BaselineSetupError("effective_from cannot be in the future")
     overrides = {str(k): float(v) for k, v in (overrides or {}).items()}
+    new_hours = parse_operation_hours(operation_hours)
+    nl_hours = new_hours["hours"] if new_hours else site.nl_operation_hours
 
     aisles = list(AisleGroup.objects.filter(site=site).order_by("id"))
     if legs:
@@ -201,7 +273,7 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
         ).values_list("leg_id", "baseline_from")
     }
 
-    result = Plan(site, sample_from, sample_to, effective_from, [])
+    result = Plan(site, sample_from, sample_to, effective_from, [], operation_hours=new_hours)
     for leg, aisle in legs_of.items():
         item = AislePlan(aisle, override=overrides.get(leg))
         previous = (
@@ -209,6 +281,7 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
             .order_by("-baseline_from", "-id").values_list("working_hours", flat=True).first()
         )
         item.working_hours = previous or 24
+        item.hours = effective_hours(_Hours(nl_hours), aisle, item.working_hours) or 24
         used = []
         for day in sample_days:
             kwh = daily.get((leg, day))
@@ -234,6 +307,15 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
             )
         result.aisles.append(item)
     return result
+
+
+@dataclass
+class _Hours:
+    """Stand-in site for effective_hours() with the planned NL operation hours.
+
+    Origin: Ashu
+    """
+    nl_operation_hours: int = None
 
 
 def _set_baseline(site, aisle, value, working_hours, effective_from):
@@ -357,21 +439,29 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
         for key, attr in (("name", "site_manager"), ("contact", "site_manager_contact"), ("email", "site_manager_email")):
             if manager.get(key):
                 setattr(site, attr, str(manager[key]).strip())
+        if the_plan.operation_hours:
+            # Before backfill: the hourly rows from effective_from use the new hours (effective_hours).
+            site.nl_operation_hours = the_plan.operation_hours["hours"]
+            site.nl_operation_start_time = the_plan.operation_hours["start"]
+            site.nl_operation_end_time = the_plan.operation_hours["end"]
         site.save()
         legs = [str(item.aisle.attached_leg_id) for item in the_plan.aisles]
         changed = backfill(site, the_plan.effective_from, legs)
         if schedule_refresh:
             transaction.on_commit(lambda: _schedule_refresh(site.id, the_plan.effective_from, legs))
     logger.warning(
-        "Baseline setup applied: site=%s user=%s effective_from=%s sample=%s..%s values=%s backfill=%s",
+        "Baseline setup applied: site=%s user=%s effective_from=%s sample=%s..%s values=%s backfill=%s "
+        "operation_hours=%s",
         site.id, getattr(user, "username", None), the_plan.effective_from, the_plan.sample_from,
         the_plan.sample_to,
         {item.aisle.aisleGroupName: round(item.value, 2) for item in the_plan.aisles}, changed,
+        the_plan.operation_hours,
     )
     return {"baselines": baselines, "backfill": changed, "site": {
         "is_live": site.is_live, "live_date": site.live_date, "baseline_date": site.baseline_date,
         "site_manager": site.site_manager, "site_manager_contact": site.site_manager_contact,
         "site_manager_email": site.site_manager_email,
+        "operation_hours": _hours_dict(site.nl_operation_hours, site.nl_operation_start_time, site.nl_operation_end_time),
     }}
 
 

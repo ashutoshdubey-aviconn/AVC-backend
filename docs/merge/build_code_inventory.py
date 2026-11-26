@@ -106,10 +106,10 @@ WHY_BETTER = [
     ("Reading quality", "A meter glitch (e.g. 2.08 x 10^24 kWh) was stored as consumption; spike hours counted twice.",
      "10,000 kWh glitch limit on saving / submetering sites on every write path; spike hours left out of the day total; "
      "High Consumption / Bypassed verified from hourly rows.", "Reading rules 1 and 2.", "docs/consumption/READING_RULES.md"),
-    ("Catch-up hours", "After a data gap the gateway sends the gap's energy in one hour: a fake spike, fixed by hand with "
+    ("Spike hours", "After a data gap the gateway sends the gap's energy in one hour: a fake spike, fixed by hand with "
      "ad-hoc scripts on the server (spike_distribution.py, NewSpikeDistribution.py ...).",
-     "POST /api/catchUpSpread/: preview, spread evenly over the missing hours, undo; total energy unchanged; frontend screen.",
-     "17 Nov site 114: 43.60 kWh over 38 h, total 82.573 kWh unchanged, spike alarm closed.", "docs/consumption/CATCH_UP_SPREAD.md"),
+     "POST /api/consumptionSpikeSpread/: preview, spread evenly over the missing hours, undo; total energy unchanged; frontend screen.",
+     "17 Nov site 114: 43.60 kWh over 38 h, total 82.573 kWh unchanged, spike alarm closed.", "docs/consumption/CONSUMPTION_SPIKE_SPREAD.md"),
     ("Baseline setup", "Several manual steps and scripts per site (UpdateBaselineOnly_*.py, ZeroEntryCreate*.py); "
      "saveBaseline/ crashed on an aisle without data.",
      "POST /api/baselineSetup/: preview per-aisle averages, overrides, then one all-or-nothing apply (baselines, aisles "
@@ -148,7 +148,7 @@ COLLEAGUE_COMPARISON = [
      "0001_initial same as main, then his own 0002-0032 (different files, same tables).",
      "Two lineages from 0001 = Django 'conflicting migrations'; his 0002-0032 cannot run on main's DB. Port his model "
      "changes as new migrations after ours."],
-    ["APIs", "110 routes; new: baselineSetup/, catchUpSpread/, gateway-status/, v1/recovery/, temp/dispatch/mail/; "
+    ["APIs", "110 routes; new: baselineSetup/, consumptionSpikeSpread/, gateway-status/, v1/recovery/, temp/dispatch/mail/; "
      "alarm counts fixed (customer / site pages).",
      "111 routes; new: dashboard/alarms/summary/, live/, acknowledge/, daily-digest/, tokens/. 10 views are placeholders "
      "that return a fixed message (all Excel downloads, e.g. downloadExcelLoadData/, dgFuelDataExcelExport/); 60 views are "
@@ -158,7 +158,7 @@ COLLEAGUE_COMPARISON = [
      "Modbus Issue 16, Consumption Spike 17; merged sites; auto-close; Auto / Manual / Off per site; 24 h reminders.",
      "Two tables: NewAlarmsNotifications (0-6: voltage, PF, DG overtime, fuel under level, mains higher consumption, fuel "
      "drain) + legacy AlarmNotifications (0-9). Acknowledge, daily digest, live feed. No gateway / meter outage or spike alarms.",
-     "Keep our one table; port acknowledge + digest + live feed onto it; port Fuel Drain and Mains Higher Consumption rules "
+     "Keep our one table; port acknowledge + digest + live feed onto it; port Fuel Drain and Mains High Consumption rules "
      "(ours: type 5 not started)."],
     ["Notifications", "notifications queue; PendingEmail retries with back-off 24 h; repeat only when > 5 % worse; per-site "
      "recipients and software / ground team switches.",

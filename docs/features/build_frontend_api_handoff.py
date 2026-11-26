@@ -69,24 +69,24 @@ CALLS = [
                "Gateway Service issue, badge, tooltip)",
     ),
     dict(
-        feature="Catch-up spread", call="Preview the catch-ups of a day (changes nothing)", method="POST",
-        url="/api/catchUpSpread/", auth=TOKEN, who="Super Admin (UserType 1)", available=TEST_ONLY,
-        sample="catchUpSpread-spread-day",
+        feature="Consumption spike spread", call="Preview the spike hours of a day (changes nothing)", method="POST",
+        url="/api/consumptionSpikeSpread/", auth=TOKEN, who="Super Admin (UserType 1)", available=TEST_ONLY,
+        sample="consumptionSpikeSpread-spread-day",
         request_fields=[("site_id", "number", "yes", "Site"),
-                        ("day", "string", "yes", "YYYY/MM/DD - the day of the catch-up hours"),
+                        ("day", "string", "yes", "YYYY/MM/DD - the day of the spike hours"),
                         ("legs", "string[]", "no", "Only these aisles (leg ids)"),
                         ("apply", "boolean", "no", "false (default) = preview")],
         response_fields=[
-            ("catch_ups[]", "list", "Catch-ups ready to spread. Per item: leg_id, aisle_name, catch_up_at, kwh, "
+            ("spike_hours[]", "list", "Spike hours ready to spread. Per item: leg_id, aisle_name, spike_at, kwh, "
                                     "gap_from, gap_to, missing_hours, empty_hours (no row), no_data_hours (ERROR404), "
                                     "share_kwh (per hour after), normal_hour_kwh, spread_day_kwh (share x 24), "
                                     "daily_average_kwh, days[] {day, before, after}, manual_required, warnings[]"),
-            ("catch_ups[].manual_required", "boolean", "true: a doubt (see warnings) - show 'Manual spread required', "
+            ("spike_hours[].manual_required", "boolean", "true: a doubt (see warnings) - show 'Manual spread required', "
                                                        "do not tick by default; the night job leaves it"),
             ("waiting[]", "list", "Not offered yet: {leg_id, aisle_name, at, kwh, missing_hours, reason} - aisle not "
                                   "synced, recovery running, or the next hour not in"),
             ("not_spreadable[]", "list", "{leg_id, aisle_name, at, kwh, normal_hour_kwh, reason}: gap start unknown"),
-            ("applied_spreads[]", "list", "Spreads of this day: id, aisle_name, catch_up_at, original_kwh, gap_from, "
+            ("applied_spreads[]", "list", "Spreads of this day: id, aisle_name, spike_at, original_kwh, gap_from, "
                                           "hours, share_kwh, mode (manual | automatic), applied_by, applied_at, "
                                           "can_undo, undo_until, empty_hours, no_data_hours"),
         ],
@@ -99,34 +99,34 @@ CALLS = [
                "Spike row)",
     ),
     dict(
-        feature="Catch-up spread", call="Spread the ticked catch-ups (manual)", method="POST",
-        url="/api/catchUpSpread/", auth=TOKEN, who="Super Admin", available=TEST_ONLY,
+        feature="Consumption spike spread", call="Spread the ticked spike hours (manual)", method="POST",
+        url="/api/consumptionSpikeSpread/", auth=TOKEN, who="Super Admin", available=TEST_ONLY,
         request_fields=[("site_id", "number", "yes", "Site"), ("day", "string", "yes", "YYYY/MM/DD"),
                         ("legs", "string[]", "yes", "The ticked aisles (leg ids)"),
                         ("apply", "boolean", "yes", "true")],
         request={"site_id": 114, "day": "2026/11/16", "legs": ["692"], "apply": True},
-        response={"status": 200, "applied": True, "catch_ups": [], "waiting": [], "not_spreadable": [],
+        response={"status": 200, "applied": True, "spike_hours": [], "waiting": [], "not_spreadable": [],
                   "applied_spreads": [{"id": 12, "leg_id": "692", "aisle_name": "F1-Outward&Hub area",
-                                       "catch_up_at": "2026/11/16 09:00", "original_kwh": 43.6,
+                                       "spike_at": "2026/11/16 09:00", "original_kwh": 43.6,
                                        "gap_from": "2026/11/14 20:00", "hours": 38, "share_kwh": 1.147,
                                        "mode": "manual", "applied_by": "AVCadmin", "applied_at": "2026/11/17 11:48",
                                        "undone_at": None, "undo_until": "2026/11/22 11:48", "can_undo": True,
                                        "empty_hours": 37, "no_data_hours": 0}],
-                  "spreads": [{"id": 12, "leg_id": "692", "catch_up_at": "2026/11/16 09:00", "hours": 38,
+                  "spreads": [{"id": 12, "leg_id": "692", "spike_at": "2026/11/16 09:00", "hours": 38,
                                "share_kwh": 1.147, "mode": "manual"}]},
         response_fields=[("applied", "boolean", "true"),
-                         ("spreads[]", "list", "The spreads just made: id, leg_id, catch_up_at, hours, share_kwh, mode"),
+                         ("spreads[]", "list", "The spreads just made: id, leg_id, spike_at, hours, share_kwh, mode"),
                          ("applied_spreads[]", "list", "The day's spreads after the change (as in the preview)")],
-        errors="400 {error}: 'no catch-up hour to spread', '<aisle> <hour> changed since the preview' (nothing written); "
+        errors="400 {error}: 'no spike hour to spread', '<aisle> <hour> changed since the preview' (nothing written); "
                "403; 401",
-        how="One transaction per catch-up: every gap hour and the catch-up hour get the share as real readings, hourly "
+        how="One transaction per spike hour: every gap hour and the spike hour get the share as real readings, hourly "
             "and daily of every touched day are recalculated, the day's Consumption Spike alarm is closed, and a record "
             "keeps every hour (before -> after) and mode manual with the user. Total energy unchanged. Recovery replies "
             "never change spread hours afterwards.",
-        screen="alarm/consumption-spike-spread.component.ts ('Spread N catch-up hour(s)...' -> 'Yes, spread')",
+        screen="alarm/consumption-spike-spread.component.ts ('Spread N spike hour(s)...' -> 'Yes, spread')",
     ),
     dict(
-        feature="Catch-up spread", call="Undo a spread (within 5 days)", method="POST", url="/api/catchUpSpread/",
+        feature="Consumption spike spread", call="Undo a spread (within 5 days)", method="POST", url="/api/consumptionSpikeSpread/",
         auth=TOKEN, who="Super Admin", available=TEST_ONLY,
         request_fields=[("undo", "number", "yes", "Spread id (applied_spreads[].id)")],
         request={"undo": 12},
@@ -135,23 +135,23 @@ CALLS = [
                          ("hours_reverted", "number", "Gap hours put back (estimated_hours_removed: same, old name)")],
         errors="400 {error}: 'this spread was already undone', 'undo was possible for 5 days, until 22 Nov 2026 11:48', "
                "'unknown spread id'; 403; 401",
-        how="Created hours are removed, ERROR404 hours go back to 0, the catch-up hour back to its original kWh, and "
+        how="Created hours are removed, ERROR404 hours go back to 0, the spike hour back to its original kWh, and "
             "the days are recalculated. Only while can_undo is true (5 days after the spread); then show 'closed'.",
         screen="alarm/consumption-spike-spread.component.ts (Undo -> 'Yes, undo')",
     ),
     dict(
-        feature="Catch-up spread", call="Spread history of a site", method="POST", url="/api/catchUpSpread/",
-        auth=TOKEN, who="Super Admin", available=TEST_ONLY, sample="catchUpSpread-history",
+        feature="Consumption spike spread", call="Spread history of a site", method="POST", url="/api/consumptionSpikeSpread/",
+        auth=TOKEN, who="Super Admin", available=TEST_ONLY, sample="consumptionSpikeSpread-history",
         request_fields=[("site_id", "number", "yes", "Site"), ("history", "boolean", "yes", "true"),
                         ("from", "string", "no", "YYYY/MM/DD (default: 30 days before to)"),
                         ("to", "string", "no", "YYYY/MM/DD (default today); at most 92 days")],
         response_fields=[("count", "number", "Spreads found"),
                          ("spreads[]", "list", "Newest first: as applied_spreads[] plus undone_at and hours_detail[]"),
                          ("spreads[].mode", "string", "manual (show 'Manual - applied_by') | automatic (night job)"),
-                         ("spreads[].hours_detail[]", "list", "One per hour: at (ISO), kind empty | no_data | catch_up, "
+                         ("spreads[].hours_detail[]", "list", "One per hour: at (ISO), kind empty | no_data | spike_hour, "
                                                               "before (kWh, null = no row), after (kWh)")],
         errors="400 {error}: 'from is after to', 'history covers at most 92 days'; 403; 401",
-        how="Every spread of the site whose catch-up hour is in the range, manual and automatic, with its per-hour "
+        how="Every spread of the site whose spike hour is in the range, manual and automatic, with its per-hour "
             "record for checking.",
         screen="alarm/consumption-spike-spread.component.ts (History button: date range, click the hours to expand)",
     ),
@@ -190,7 +190,7 @@ CALLS = [
                                                "missing_from / missing_to, expected_slots, recovered_slots, error_slots "
                                                "(hours without data on the gateway), attempt, requested_at, "
                                                "response_received_at, applied_at, verified_at, failed_reason, "
-                                               "catch_up_at, is_active")],
+                                               "spike_at, is_active")],
         errors="400 bad site_id / limit; 403; 401",
         how="One row per gap asked from a gateway. Requests sent from the test server never reach the gateways (they "
             "talk to main), so on test most end 'failed'.",
@@ -204,9 +204,12 @@ CALLS = [
                         ("effective_from", "string", "no", "YYYY/MM/DD (default: the day after sample_to)"),
                         ("legs", "string[]", "no", "Only these aisles"),
                         ("overrides", "object", "no", "{leg_id: kWh} - a baseline typed by the user"),
+                        ("operation_hours", "object", "no", "{hours 1-24, start HH:MM, end HH:MM} - site NL operation "
+                                                            "hours; start/end together, span = hours"),
                         ("apply", "boolean", "no", "false (default) = preview")],
         response_fields=[("plan.aisles[]", "list", "leg_id, aisle_name, is_active, days {day: kWh}, average, override, "
-                                                   "baseline, warnings[]"),
+                                                   "baseline, hours, hourly_baseline, warnings[]"),
+                         ("plan.operation_hours", "object", "{current, new}: the site's hours now and the ones sent"),
                          ("plan.site_total", "number", "Sum of the baselines (kWh / day)"),
                          ("plan.effective_from", "string", "Applies from; send it back on apply"),
                          ("plan.errors[]", "list", "Block apply (e.g. 'no usable sample day - give an override')")],
@@ -322,8 +325,8 @@ GROUPS = {
     "Alarm settings of a site": ("Alarm", MONITORING, "1 of 2: read"),
     "Save one alarm type's setting": ("Alarm", MONITORING, "2 of 2: save"),
     "Open alarms of one type ('Open for')": ("Alarm", EXTENDED, "list"),
-    "Preview the catch-ups of a day (changes nothing)": ("Feature", MONITORING, "1 of 4: preview"),
-    "Spread the ticked catch-ups (manual)": ("Feature", MONITORING, "2 of 4: spread"),
+    "Preview the spike hours of a day (changes nothing)": ("Feature", MONITORING, "1 of 4: preview"),
+    "Spread the ticked spike hours (manual)": ("Feature", MONITORING, "2 of 4: spread"),
     "Undo a spread (within 5 days)": ("Feature", MONITORING, "3 of 4: undo"),
     "Spread history of a site": ("Feature", MONITORING, "4 of 4: history"),
     "Sync status of every aisle / power source": ("Feature", MONITORING, "list"),
@@ -337,7 +340,7 @@ TYPE_ORDER = ["Common", "Alarm", "Feature"]
 SECTIONS = {
     "Common": "COMMON - needed by every screen",
     "Alarm": "ALARM APIs - data from the alarm system (gateway alarms 15 / 16, alarm settings, alarm lists)",
-    "Feature": "FEATURE APIs - tools and data features (catch-up spread, sync & recovery, baseline, hourly charts)",
+    "Feature": "FEATURE APIs - tools and data features (consumption spike spread, sync & recovery, baseline, hourly charts)",
 }
 
 # Values to show (label / colour) per field.
@@ -354,19 +357,19 @@ VALUES = [
     ("syncStatus recovery", "received", "Received", "blue", "Answer arrived, being applied (a moment)"),
     ("recoveryHistory status", "requested / response_received / applied / verified / failed / timeout", "as text",
      "verified green, failed red", "Life of one recovery request"),
-    ("catchUpSpread mode", "manual", "Manual · <applied_by>", "blue", "Spread by a person"),
-    ("catchUpSpread mode", "automatic", "Automatic", "green", "Spread by the night job (19:00-11:00, all Sunday)"),
-    ("catchUpSpread hours_detail.kind", "empty / no_data / catch_up", "No row / No data (ERROR404) / Catch-up hour", "",
+    ("consumptionSpikeSpread mode", "manual", "Manual · <applied_by>", "blue", "Spread by a person"),
+    ("consumptionSpikeSpread mode", "automatic", "Automatic", "green", "Spread by the night job (19:00-11:00, all Sunday)"),
+    ("consumptionSpikeSpread hours_detail.kind", "empty / no_data / spike_hour", "No row / No data (ERROR404) / Spike hour", "",
      "What the hour was before the spread"),
-    ("catchUpSpread manual_required", "true", "Manual spread required", "amber", "Show warnings[]; do not tick"),
-    ("catchUpSpread can_undo", "true / false", "Undo (until <undo_until>) / closed (5 days passed)", "", "5-day undo"),
+    ("consumptionSpikeSpread manual_required", "true", "Manual spread required", "amber", "Show warnings[]; do not tick"),
+    ("consumptionSpikeSpread can_undo", "true / false", "Undo (until <undo_until>) / closed (5 days passed)", "", "5-day undo"),
     ("alarmSettings mode", "default / auto / manual / off", "Default / Auto / Manual / Off", "", "Manual needs threshold"),
     ("alarmSettings unit", "V / PF / kWh / day / °C / hours / null", "unit next to the threshold", "",
      "null = no manual threshold (disable Manual)"),
 ]
 
 START = [
-    ("What", "The APIs built in this branch for the frontend: gateway status (Gateway Service issue), catch-up "
+    ("What", "The APIs built in this branch for the frontend: gateway status (Gateway Service issue), spike hour "
              "spread, sync & recovery status, baseline, alarm settings, hourly estimated flag, alarm 'Open for'."),
     ("Base URL", "/api/ on the server that serves the page. Test: http://43.204.53.81/api/  Main: "
                  "https://asem.aviconncorp.com/api/ (most of these are on test only - column 'Available on')."),
@@ -378,7 +381,7 @@ START = [
                "the text next to the form. Check the HTTP status first; success flags differ per API (status: 200, "
                "result: 1)."),
     ("Dates", "Send YYYY/MM/DD. Responses: ISO 2026-11-20T15:20:59 (alarms, gateways, sync) or YYYY/MM/DD HH:MM "
-              "(catch-up spread)."),
+              "(consumption spike spread)."),
     ("Write calls", "Spread apply / undo, baseline apply, saveBaseline and alarmSettings POST change data: always "
                     "ask an inline confirmation first. Previews (apply false) never change anything."),
     ("Examples", "Responses in 'Examples' are real, captured on the test server; lists are cut to 2 items "
@@ -389,7 +392,7 @@ START = [
                        "marked 'older customer API, new fields only' (alarmListDetail, saveBaseline, hourlySavingData) "
                        "are existing APIs the customer screens already call; only the new fields (open_for, estimated, "
                        "the first-baseline fix) are ours - show them in Super Admin views only."),
-    ("Same endpoint", "Some endpoints take several request bodies (column Action): catchUpSpread has 4 (preview, "
+    ("Same endpoint", "Some endpoints take several request bodies (column Action): consumptionSpikeSpread has 4 (preview, "
                       "spread, undo, history), baselineSetup 2 (preview, set), alarmSettings 2 (GET read, POST save)."),
     ("Gateway Service issue", "Not a separate API: it is health = modbus_issue in /api/gateway-status/ (same call as "
                               "online / offline)."),
@@ -397,7 +400,7 @@ START = [
                "APIs (one row per call, more columns) · Request fields · Response fields · Examples (full JSON) · Values "
                "(labels and colours to show)."),
     ("Source", "Generated by docs/features/build_frontend_api_handoff.py; details in docs/features/"
-               "FRONTEND_API_GUIDE.md, docs/consumption/CATCH_UP_SPREAD.md, BASELINE_SETUP_FRONTEND.md."),
+               "FRONTEND_API_GUIDE.md, docs/consumption/CONSUMPTION_SPIKE_SPREAD.md, BASELINE_SETUP_FRONTEND.md."),
 ]
 
 thin = Side(style="thin", color="BFBFBF")

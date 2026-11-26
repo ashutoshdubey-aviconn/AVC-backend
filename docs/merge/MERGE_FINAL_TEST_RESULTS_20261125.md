@@ -8,7 +8,7 @@ gateway activity fix (`e29a672e`). Main was only read (no change there).
 
 | Step | Commit / tag | Content |
 |---|---|---|
-| 1 | `f1f2585c`, tag `merge-final-base-views-loaddata-dgfuel-recovery-features` | Our current code: views (with the 4 views merged from Daksh on 21 Nov), LoadData, DG fuel, HTTP recovery, features (sync status, catch-up spread, baseline setup, gateway status, alarm settings), `models/` package. |
+| 1 | `f1f2585c`, tag `merge-final-base-views-loaddata-dgfuel-recovery-features` | Our current code: views (with the 4 views merged from Daksh on 21 Nov), LoadData, DG fuel, HTTP recovery, features (sync status, consumption spike spread, baseline setup, gateway status, alarm settings), `models/` package. |
 | 2 | `7d3551d6`, tag `merge-final-origin-docs` | Description and `Origin:` line in all 981 functions / classes ([CODE_ORIGIN.md](CODE_ORIGIN.md)). |
 | 3 | `a1ea9409`, tags `ours-before-daksh-mqtt-merge-20261125` / `daksh-mqtt-merge-20261125` | MQTT merge: his acks_late / task retry rebuilt in our 9 packet tasks; the rest of his MQTT code not taken ([decisions](mqtt_merge_decisions_20261125.csv)). |
 | fix | `e29a672e` | Gateway activity flush reconnects after a database restart (found by test 2 below). |
@@ -69,7 +69,8 @@ The 16 missing rows are two gaps of ~6 s, exactly at the two listener restarts o
 test forwards with QoS 0 (`topic /Acclivate/iOmniControl/# out 0`), and Mosquitto never keeps
 QoS 0 messages for a listener that is offline, even with a persistent session. This is a property
 of the test bridge, not of the merge, and the database outages lost nothing. Possible fix on test
-only: `queue_qos0_messages true` in test's mosquitto.conf (not done; needs approval).
+only: `queue_qos0_messages true` in test's mosquitto.conf. **Decision 26 Nov: not done** (risk of a
+backlog replayed as fresh data); the gaps are filled from main when test's data is filled.
 
 ### 5. APIs (in-process, as Super Admin, read only)
 
@@ -81,7 +82,7 @@ only: `queue_qos0_messages true` in test's mosquitto.conf (not done; needs appro
 
 - Fire pump e-mail rule from main (in ours and his): "Manual-Mode to Off-Mode" checks Off -> Off,
   so it e-mails on every packet while the pump is off, and a real Manual -> Off never e-mails.
-  Alarms are ours; needs a decision before changing.
+  Alarms are ours. **Decision 26 Nov: keep main's rule as it is** (e-mails stay the same as main).
 - `REDIS_URL` is not set on test: each worker has its own cache (fine with one worker per queue).
 - Not checked yet: hourly consumption totals of the 14:00 hour against main (the hour was still
   open when the tests ended).

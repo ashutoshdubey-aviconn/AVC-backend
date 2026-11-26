@@ -116,9 +116,21 @@ the new start date; days before that keep their old baseline and saving.
   "legs": ["1268", "1269"],
   "overrides": {"1273": 45.0},
   "site_manager": {"name": "...", "contact": "...", "email": "..."},
+  "operation_hours": {"hours": 12, "start": "08:00", "end": "20:00"},
   "apply": false
 }
 ```
+
+**Site operation hours (added 2026-11-26).** `operation_hours` is optional and sets the site's
+NL operation hours (`Site.nl_operation_hours`, `nl_operation_start_time`, `nl_operation_end_time`)
+from the frontend; before, only Django admin could set them. `hours` is a whole number 1-24;
+`start` and `end` (`HH:MM`) come together or not at all, and their span must equal `hours`
+(a window may cross midnight: 20:00-08:00 = 12 h). The preview shows `plan.operation_hours`
+(`current` and `new`) and per aisle `hours` and `hourly_baseline` (daily ÷ hours; EL aisles
+always 24 h). Apply saves them before the backfill, so the hourly rows from `effective_from`
+get daily ÷ the new hours. They are a site setting, not dated: hours before `effective_from`
+keep their stored hourly baseline, and the Operation Hours Increased alarm uses the new window
+from then on. Without `operation_hours` the site's hours stay as they are.
 
 Only `site_id`, `sample_from` and `sample_to` are required. Dates are
 `YYYY/MM/DD` (as the other baseline APIs) or `YYYY-MM-DD`. Without `legs`,

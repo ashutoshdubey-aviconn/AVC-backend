@@ -216,7 +216,7 @@ class RecoveryHistoryApi(APIView):
                 "applied_at": _iso(row.applied_at),
                 "verified_at": _iso(row.verified_at),
                 "failed_reason": row.failed_reason,
-                "catch_up_at": _iso(row.catch_up_at),
+                "spike_at": _iso(row.spike_at),
                 "is_active": row.is_active,
             })
         return Response({"status": 200, "site_id": site.id, "count": total, "limit": limit, "offset": offset,

@@ -77,5 +77,5 @@ class AlarmEmailTests(TestCase):
         self.assertTrue(result)
         _, recipients, message = FakeSMTP.sent[0]
         self.assertEqual(recipients, ["tester@example.com"])
-        self.assertIn("PF Fluctuation Alarm", message)
+        self.assertIn("Low Power Factor Alarm", message)
         self.assertIn("Alarm test site", message)

@@ -343,7 +343,7 @@ def _as_saved(row):
 
 def _day_total(state, day, daily_baseline=None):
     """Sum of the aisle's counted hourly rows of ``day`` (stored or new in this
-    batch); spike hours are left out (models.hour_counts_in_day).
+    batch); spikes are left out (models.hour_counts_in_day).
 
     Origin: Ashu
     """

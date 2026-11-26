@@ -1,4 +1,4 @@
-"""Consumption spike spread (was catch_up_spread.py, renamed 2026-11-25): spread a catch-up hour over the
+"""Consumption spike spread (was catch_up_spread.py, renamed 2026-11-25): spread a spike hour over the
 data gap before it (decided 2026-11-16, reworked 2026-11-20).
 
 A gateway service (pymodbus / PostgreSQL / Celery) stops and nothing is saved for some hours; when it
@@ -8,25 +8,25 @@ energy is real but booked on the wrong hours and days.
 
 Gap = hours without a row, and hours stored as 0 because the gateway answered ERROR404 (no data on
 the gateway; recovery_status.no_data_hours) - never real 0 kWh hours. Proof: the hour before the
-gap has real data, and the first hour after it is more than CATCH_UP_FACTOR x the aisle's normal hour.
+gap has real data, and the first hour after it is more than SPIKE_HOUR_FACTOR x the aisle's normal hour.
 
-* ``plan`` (preview, changes nothing): the catch-up hours of a day, per aisle, with the gap, the
-  share per hour (kWh / (gap hours + 1)) and the day totals before / after. A catch-up is offered only
+* ``plan`` (preview, changes nothing): the spike hours of a day, per aisle, with the gap, the
+  share per hour (kWh / (gap hours + 1)) and the day totals before / after. A spike hour is offered only
   once the aisle is synced again, the hour after it has arrived and recovery of the gap has ended
   (else it is "waiting"). It needs a manual spread (``warnings``) when the share is still more than
   SHARE_WARN_FACTOR x the normal hour (meter jump?) or when the spread days would not match the
   aisle's daily average (DAILY_MATCH).
-* ``apply``: every gap hour and the catch-up hour get the share as real readings (no estimated
+* ``apply``: every gap hour and the spike hour get the share as real readings (no estimated
   mark); hourly and daily of every touched day are recalculated; that day's Consumption Spike alarm
-  is closed; a CatchUpSpread row records it with one line per hour (``hours_detail``) and who
+  is closed; a ConsumptionSpikeSpread row records it with one line per hour (``hours_detail``) and who
   spread it. Spreading is always manual (from the site page / API).
 * ``undo`` (UNDO_DAYS after the spread): created hours removed, ERROR404 hours back to 0, the
-  catch-up hour back to its original kWh, days recalculated.
+  spike hour back to its original kWh, days recalculated.
 * No automatic spreading: the night job (``auto_spread``, 20 Nov) was removed on 2026-11-25 because
   the team lead declined it. Old rows with mode "automatic" stay readable and can still be undone.
 * Recovery replies leave spread hours and days alone (``spread_hours`` / ``spread_days``).
 
-See docs/consumption/CATCH_UP_SPREAD.md.
+See docs/consumption/CONSUMPTION_SPIKE_SPREAD.md.
 """
 
 import logging
@@ -42,7 +42,7 @@ from wareApp.models import (
     AisleGroup,
     AisleSyncRecoveryStatus,
     AlarmNotifications,
-    CatchUpSpread,
+    ConsumptionSpikeSpread,
     DailySiteReading,
     HourlySiteReading,
     RecoveryMonitor,
@@ -60,15 +60,15 @@ from wareApp.mqtt.services.recovery_status import (
 logger = logging.getLogger(__name__)
 
 HOUR = timedelta(hours=1)
-CATCH_UP_FACTOR = 3  # the catch-up hour is more than 3 x the aisle's normal hour
+SPIKE_HOUR_FACTOR = 3  # the spike hour is more than 3 x the aisle's normal hour
 NORMAL_DAYS = 7  # normal hour = median of the non-zero hours of the 7 days before
 LOOKBACK_DAYS = 31  # the gap's start (last real reading) is looked for this far back
-SHARE_WARN_FACTOR = 3  # share still > 3 x normal hour: probably not only a catch-up
+SHARE_WARN_FACTOR = 3  # share still > 3 x normal hour: probably not only a spike hour
 DAILY_AVERAGE_DAYS = 14  # daily average = median of the non-zero days before the gap
 DAILY_MATCH = (0.5, 1.5)  # spread day (share x 24) within this x the daily average: clear case
 UNDO_DAYS = 5
 SYNCED = ("healthy", "recovered")
-EMPTY, NO_DATA, CATCH_UP = "empty", "no_data", "catch_up"
+EMPTY, NO_DATA, SPIKE_HOUR = "empty", "no_data", "spike_hour"
 
 
 class SpreadError(ValueError):
@@ -110,8 +110,8 @@ def parse_day(value):
 
 
 @dataclass
-class CatchUp:
-    """One catch-up hour found after a data gap: the aisle, its time and kWh, the last real reading
+class SpikeHour:
+    """One spike hour found after a data gap: the aisle, its time and kWh, the last real reading
     before the gap, the normal hour and the missing hours.
 
     Origin: Ashu
@@ -129,7 +129,7 @@ class CatchUp:
 
     @property
     def hours(self):
-        """Hours the catch-up kWh is spread over: the missing hours plus the catch-up hour itself.
+        """Hours the spike hour kWh is spread over: the missing hours plus the spike hour itself.
 
         Origin: Ashu
         """
@@ -137,7 +137,7 @@ class CatchUp:
 
     @property
     def share(self):
-        """kWh each hour gets when the catch-up is spread evenly.
+        """kWh each hour gets when the spike hour is spread evenly.
 
         Origin: Ashu
         """
@@ -151,7 +151,7 @@ class CatchUp:
         return NO_DATA if hour in self.no_data else EMPTY
 
     def as_dict(self, before, after):
-        """The catch-up as JSON for the preview / apply API, with the hours before and after the
+        """The spike hour as JSON for the preview / apply API, with the hours before and after the
         spread.
 
         Origin: Ashu
@@ -160,7 +160,7 @@ class CatchUp:
         return {
             "leg_id": str(self.aisle.attached_leg_id),
             "aisle_name": self.aisle.aisleGroupName,
-            "catch_up_at": f"{self.at:%Y/%m/%d %H:%M}",
+            "spike_at": f"{self.at:%Y/%m/%d %H:%M}",
             "kwh": round(self.kwh, 2),
             "gap_from": f"{self.missing[0]:%Y/%m/%d %H:%M}",
             "gap_to": f"{self.missing[-1]:%Y/%m/%d %H:%M}",
@@ -179,8 +179,8 @@ class CatchUp:
         }
 
 
-def find_catch_ups(site, aisle, day, not_spreadable=None):
-    """Catch-up hours of ``aisle`` on ``day`` (oldest first), not yet checked for readiness.
+def find_spike_hours(site, aisle, day, not_spreadable=None):
+    """Spike hours of ``aisle`` on ``day`` (oldest first), not yet checked for readiness.
 
     A big hour with no real reading in the LOOKBACK_DAYS before it cannot be spread (the gap's
     start is unknown); it is added to ``not_spreadable``.
@@ -216,7 +216,7 @@ def find_catch_ups(site, aisle, day, not_spreadable=None):
     for at, kwh in real:
         if start <= at < end and kwh and (previous is None or at - previous > HOUR):
             normal = normal_before(previous + HOUR if previous else at)
-            if normal > 0 and kwh > CATCH_UP_FACTOR * normal:
+            if normal > 0 and kwh > SPIKE_HOUR_FACTOR * normal:
                 if previous is None:
                     if not_spreadable is not None:
                         not_spreadable.append({
@@ -229,10 +229,10 @@ def find_catch_ups(site, aisle, day, not_spreadable=None):
                     while step < at:
                         missing.append(step)
                         step += HOUR
-                    item = CatchUp(aisle, at, kwh, previous, normal, missing,
+                    item = SpikeHour(aisle, at, kwh, previous, normal, missing,
                                    no_data={hour for hour in missing if hour in gap_zeros})
                     if (at + HOUR) not in values or (at + HOUR) in gap_zeros:
-                        item.waiting = "the hour after the catch-up has not arrived yet"
+                        item.waiting = "the hour after the spike hour has not arrived yet"
                     found.append(item)
         previous = at
     return found
@@ -279,14 +279,14 @@ def _daily_average(site, aisle, first_day):
 
 
 def _doubts(site, item):
-    """Reasons the catch-up needs a manual spread (empty: clear case).
+    """Reasons the spike hour needs a manual spread (empty: clear case).
 
     Origin: Ashu
     """
     if item.share > SHARE_WARN_FACTOR * item.normal_hour:
         item.warnings.append(
             f"share {item.share:.2f} kWh is still more than {SHARE_WARN_FACTOR} x the normal hour "
-            f"({item.normal_hour:.2f}): probably more than a catch-up (meter jump?)"
+            f"({item.normal_hour:.2f}): probably more than a spike hour (meter jump?)"
         )
     item.daily_average = _daily_average(site, item.aisle, item.missing[0].date())
     spread_day = item.share * 24
@@ -315,7 +315,7 @@ def _hour_sums(site, aisle, days):
 
 
 def _waiting_dict(item):
-    """A catch-up that is not spread automatically, as JSON with the reason it is waiting.
+    """A spike hour that is not spread automatically, as JSON with the reason it is waiting.
 
     Origin: Ashu
     """
@@ -327,9 +327,9 @@ def _waiting_dict(item):
 
 
 def plan(site, day, legs=None, not_spreadable=None, waiting=None):
-    """``[(CatchUp, preview dict)]`` ready to spread for ``site`` on ``day``; changes nothing.
+    """``[(SpikeHour, preview dict)]`` ready to spread for ``site`` on ``day``; changes nothing.
 
-    Big hours that cannot be spread go to ``not_spreadable``; catch-ups not ready yet to ``waiting``.
+    Big hours that cannot be spread go to ``not_spreadable``; spike hours not ready yet to ``waiting``.
 
     Origin: Ashu
     """
@@ -340,7 +340,7 @@ def plan(site, day, legs=None, not_spreadable=None, waiting=None):
         aisles = [a for a in aisles if str(a.attached_leg_id) in wanted]
         if not aisles:
             raise SpreadError("none of these leg ids belongs to the site")
-    found = [item for aisle in aisles for item in find_catch_ups(site, aisle, day, not_spreadable)]
+    found = [item for aisle in aisles for item in find_spike_hours(site, aisle, day, not_spreadable)]
     _readiness(site, found)
     result = []
     for item in found:
@@ -391,7 +391,7 @@ def _saving(memo, aisle, hour, kwh):
 
 
 def _hourly_row(site, aisle, memo, hour, kwh):
-    """New HourlySiteReading for a missing hour, filled with its share of the catch-up and its baseline
+    """New HourlySiteReading for a missing hour, filled with its share of the spike hour and its baseline
     / saving.
 
     Origin: Ashu
@@ -405,8 +405,8 @@ def _hourly_row(site, aisle, memo, hour, kwh):
     )
 
 
-def apply(site, items, user=None, mode=CatchUpSpread.MANUAL):
-    """Spread every planned catch-up (each in its own transaction); returns the CatchUpSpread rows.
+def apply(site, items, user=None, mode=ConsumptionSpikeSpread.MANUAL):
+    """Spread every planned spike hour (each in its own transaction); returns the ConsumptionSpikeSpread rows.
 
     Origin: Ashu
     """
@@ -417,8 +417,8 @@ def apply(site, items, user=None, mode=CatchUpSpread.MANUAL):
 
 
 def _apply_one(site, item, user, mode):
-    """Spreads one catch-up in one transaction: locks the catch-up row, rewrites it and the missing
-    hours, records a CatchUpSpread for undo, then fixes the day totals.
+    """Spreads one spike hour in one transaction: locks the spike hour row, rewrites it and the missing
+    hours, records a ConsumptionSpikeSpread for undo, then fixes the day totals.
 
     Origin: Ashu
     """
@@ -455,28 +455,28 @@ def _apply_one(site, item, user, mode):
         HourlySiteReading.objects.filter(pk=row.pk).update(unit_consumption=share, energy_saved=saved,
                                                            is_estimated=False)
         recompute_days(site, aisle, [m.date() for m in item.missing] + [item.at.date()])
-        label = "automatic" if mode == CatchUpSpread.AUTOMATIC else "manual"
+        label = "automatic" if mode == ConsumptionSpikeSpread.AUTOMATIC else "manual"
         AlarmNotifications.objects.filter(
             aisle_group=aisle, Alarm_type=AlarmNotifications.CONSUMPTION_SPIKE,
             created_time=datetime.combine(item.at.date(), time.min), is_active=True,
         ).update(
             is_active=False, off_time=datetime.now(),
             to_do=(f"Spread ({label}): {item.at:%H:%M} {item.kwh:.2f} kWh over {item.hours} h from "
-                   f"{item.missing[0]:%d %b %H:%M} (catch-up)")[:200],
+                   f"{item.missing[0]:%d %b %H:%M} (spike hour)")[:200],
         )
         detail = [
             {"at": _iso(hour), "kind": item.kind(hour), "before": 0.0 if item.kind(hour) == NO_DATA else None,
              "after": round(share, 6)}
             for hour in item.missing
-        ] + [{"at": _iso(item.at), "kind": CATCH_UP, "before": item.kwh, "after": round(share, 6)}]
-        spread = CatchUpSpread.objects.create(
-            site=site, aisle_group=aisle, leg_id=str(leg), catch_up_at=item.at,
+        ] + [{"at": _iso(item.at), "kind": SPIKE_HOUR, "before": item.kwh, "after": round(share, 6)}]
+        spread = ConsumptionSpikeSpread.objects.create(
+            site=site, aisle_group=aisle, leg_id=str(leg), spike_at=item.at,
             original_kwh=item.kwh, gap_from=item.missing[0], hours=item.hours, share_kwh=share, mode=mode,
-            applied_by="automatic" if mode == CatchUpSpread.AUTOMATIC else (getattr(user, "username", "") or ""),
+            applied_by="automatic" if mode == ConsumptionSpikeSpread.AUTOMATIC else (getattr(user, "username", "") or ""),
             hours_detail=detail,
         )
     logger.warning(
-        "Catch-up spread (%s): site=%s leg=%s %s %.2f kWh over %s h from %s (%s empty, %s no data) by %s",
+        "Consumption spike spread (%s): site=%s leg=%s %s %.2f kWh over %s h from %s (%s empty, %s no data) by %s",
         label, site.id, leg, item.at, item.kwh, item.hours, item.missing[0],
         len(item.missing) - len(item.no_data), len(item.no_data), spread.applied_by or "-",
     )
@@ -526,33 +526,33 @@ def undo(spread, user=None, now=None):
                     reverted += updated if entry["kind"] == NO_DATA else 0
         else:  # spreads made before the per-hour record (16-20 Nov), still marked estimated
             reverted, _ = rows.filter(
-                is_estimated=True, reading_from__gte=spread.gap_from, reading_from__lt=spread.catch_up_at,
+                is_estimated=True, reading_from__gte=spread.gap_from, reading_from__lt=spread.spike_at,
             ).delete()
-            _, saved = _saving(memo, aisle, spread.catch_up_at, spread.original_kwh)
-            rows.filter(reading_from=spread.catch_up_at).update(
+            _, saved = _saving(memo, aisle, spread.spike_at, spread.original_kwh)
+            rows.filter(reading_from=spread.spike_at).update(
                 unit_consumption=spread.original_kwh, is_estimated=False, energy_saved=saved,
             )
         days, step = [], spread.gap_from
-        while step <= spread.catch_up_at:
+        while step <= spread.spike_at:
             days.append(step.date())
             step += HOUR
         recompute_days(site, aisle, days)
         spread.undone_at = datetime.now()
         spread.save(update_fields=["undone_at"])
-    logger.warning("Catch-up spread undone: id=%s site=%s leg=%s (%s gap hours put back) by %s",
+    logger.warning("Consumption spike spread undone: id=%s site=%s leg=%s (%s gap hours put back) by %s",
                    spread.id, site.id, spread.leg_id, reverted, getattr(user, "username", None))
     return reverted
 
 
 # ------------------------------------------------------------ recovery leaves spreads alone
 def _active_spreads(site_id, leg_id, start, end):
-    """Spreads of one aisle that overlap a time range and were not undone (gap start, catch-up time).
+    """Spreads of one aisle that overlap a time range and were not undone (gap start, spike hour time).
 
     Origin: Ashu
     """
-    return CatchUpSpread.objects.filter(
-        site_id=site_id, leg_id=str(leg_id), undone_at__isnull=True, gap_from__lt=end, catch_up_at__gte=start,
-    ).values_list("gap_from", "catch_up_at")
+    return ConsumptionSpikeSpread.objects.filter(
+        site_id=site_id, leg_id=str(leg_id), undone_at__isnull=True, gap_from__lt=end, spike_at__gte=start,
+    ).values_list("gap_from", "spike_at")
 
 
 def spread_hours(site_id, leg_id, start, end):
@@ -561,9 +561,9 @@ def spread_hours(site_id, leg_id, start, end):
     Origin: Ashu
     """
     hours = set()
-    for gap_from, catch_up_at in _active_spreads(site_id, leg_id, start, end + HOUR):
+    for gap_from, spike_at in _active_spreads(site_id, leg_id, start, end + HOUR):
         step = gap_from
-        while step <= catch_up_at:
+        while step <= spike_at:
             hours.add(step)
             step += HOUR
     return hours

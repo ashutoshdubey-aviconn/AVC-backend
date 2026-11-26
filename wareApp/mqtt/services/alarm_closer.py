@@ -3,7 +3,7 @@
 Outage alarms 14 / 15 / 16 are closed by gateway_health when data returns.
 Every other type is closed here, without an e-mail (decided 2026-11-02):
 
-* 0 / 1 High / Low Voltage, 2 PF Bad Value: not seen for
+* 0 / 1 High / Low Voltage, 2 Low Power Factor: not seen for
   ALARM_CLOSE_POWER_MINUTES (60). While the problem lasts the alarm is
   counted again every 30 minutes, so an hour without it means it stopped.
   off_time = last seen.

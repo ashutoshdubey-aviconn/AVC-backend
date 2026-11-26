@@ -155,7 +155,7 @@ def update_daily_from_hourly(
         reading_from__date=reading_date,
     )
     if baseline and not hour_counts_in_day(site, float("inf"), baseline.baseline_value):
-        # Spike hours (above the whole daily baseline) do not count in the day.
+        # Spikes (above the whole daily baseline) do not count in the day.
         hours = hours.exclude(unit_consumption__gt=baseline.baseline_value)
     total = hours.aggregate(total=Sum("unit_consumption"))["total"] or 0
     daily_baseline = 0

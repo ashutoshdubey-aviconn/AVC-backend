@@ -37,7 +37,7 @@ His structure:
 |---|---|---|
 | Alarm dashboard APIs: `dashboard/alarms/summary/`, `live/`, `acknowledge/`, `daily-digest/` | `views/alert_views.py`, `services/alarm_service.py` | Build them on our single alarm table, `AlarmNotifications` (add an "acknowledged" field) |
 | Notification policy: immediate e-mail only for HIGH priority, 6 h cooldown per site and type, the rest in a daily digest | `constants.py`, `services/email_service.py`, `tasks/alarm_tasks.py` | As settings on top of our repeat rule and `AlarmSetting` |
-| Fuel Drain and Mains Higher Consumption alarms | `AlarmService.raise_fuel_drain_alarm`, `raise_mains_higher_consumption_alarm` | Ours lists type 5 as "not started" (N01) |
+| Fuel Drain and Mains High Consumption alarms | `AlarmService.raise_fuel_drain_alarm`, `raise_mains_higher_consumption_alarm` | Ours lists type 5 as "not started" (N01) |
 | Redis cache (`django-redis`) | `settings.py` | The same setting is on main's server |
 | `tokens/` API | `urls.py` | Check what the frontend needs |
 | Typed constants (Enums) | `constants.py` | Optional |
@@ -53,7 +53,7 @@ His structure:
 | 3 | **Simplified views** | 60 of the 103 views we both have are less than half the size of ours. For example, `CustomerSnapshotApi` returns `alarms: 0` (the bug we fixed 6 Nov), and `SiteCeleryPingApi` went from 114 lines to 8. Each needs a functional check before it can replace ours. |
 | 4 | **Migrations** | `0001_initial` is the same as main's, but then come his own `0002`–`0032`. Main's DB has `0001`–`0076`, so his migrations can't run on main's DB. Next to ours they form two leaf nodes, and Django refuses to migrate. |
 | 5 | **Layout collisions** | His `wareApp/tasks/` package would hide our `tasks.py` without any error. Since 25 Nov our models are a `wareApp/models/` package too: his `__init__.py`, `dg_fuel.py` and `load.py` have the same names as ours and would replace them if copied. |
-| 6 | **No outage alarms** | No Gateway Disconnected or Service / Modbus Issue alarm, no spike or catch-up handling, no idempotency or dead letters, no baseline setup or catch-up spread API. |
+| 6 | **No outage alarms** | No Gateway Disconnected or Service / Modbus Issue alarm, no spike or spike hour handling, no idempotency or dead letters, no baseline setup or consumption spike spread API. |
 | 7 | **Two alarm tables** | `NewAlarmsNotifications` and the legacy `AlarmNotifications`. Our frontend alarm screens read the single table. |
 | 8 | **Settings** | `DEBUG = True` also for PROD. `ALLOWED_HOSTS = ['*']` and allow-all CORS are hardcoded (ours reads them from `.env`, though our defaults are open too). |
 | 9 | **Repo hygiene** | 72 `.pyc` / `__pycache__` files committed. One large commit with no history of what changed and why. |
@@ -80,7 +80,7 @@ As files: 21 files exist on both sides with the same path, and 18 of them differ
 2. **Port his features onto it**, each as its own change, with tests and docs:
    - the alarm dashboard APIs and acknowledge;
    - the notification policy and digest;
-   - Fuel Drain and Mains Higher Consumption;
+   - Fuel Drain and Mains High Consumption;
    - Redis cache;
    - Docker.
 3. **Leave out:** his placeholder or simplified views, his `0002`–`0032` migrations, his `models/` and `tasks/` layout, and the credentials.

@@ -380,9 +380,9 @@ stateDiagram-v2
    - All present → monitor `verified`, status `recovered`.
    - Otherwise status `missing` with the remaining slot count.
    - `ERROR404` hours count as resolved: the gateway has no data, and asking again will not change that. The monitor keeps `error_slots > 0`, and the status records `recovered` with data loss, so it is not retried forever.
-5. **Mark the catch-up spike.** After an outage with `error_slots > 0`, the first hour/day with data after the last `ERROR404` slot carries the whole gap's consumption (the meter's cumulative difference).
-   - The monitor records that hour and date (`catch_up_at`).
-   - Phase E alarms read it, so a genuine catch-up spike is not reported as high consumption or bypass, and the dashboard can label it.
+5. **Mark the spike hour spike.** After an outage with `error_slots > 0`, the first hour/day with data after the last `ERROR404` slot carries the whole gap's consumption (the meter's cumulative difference).
+   - The monitor records that hour and date (`spike_at`).
+   - Phase E alarms read it, so a genuine spike hour spike is not reported as high consumption or bypass, and the dashboard can label it.
    - Readings themselves are not changed (the agreed `ERROR404` → 0 rule stays).
 6. **Daily recovery** writes its own monitor (`daily_consumption`) linked to the same request, and does not change the aisle status. Hourly verification decides that.
 7. **Runtime (SupplyTime / loadRuntime).** `AisleSyncRecoveryStatus` gets a nullable `power_source`, and `aisle_group` becomes nullable, with two partial unique constraints:
@@ -454,7 +454,7 @@ Redis: config cache, status cache, cooldowns, idempotency and voltage windows. R
   - Check: for every aisle and day, the 24 hourly baselines sum exactly to the daily baseline. The site's hourly line is the sum over its aisles.
 - **Site settings** (from the alarm plan): `nl_operation_start_time`, `nl_operation_end_time` (hours derived from them), and the baseline start date.
 - Fill `hourly_baseline_value` / `energy_saved` in hourly recovery (today forced to 0), and backfill history with a dry-run report.
-- Note: `ERROR404` days store 0 and so show a full day's "saving", and the catch-up day shows a negative one. Totals over the period are right, but day-level savings are distorted. Using the M5 catch-up marker, the dashboard can flag these days; whether to spread the catch-up over the outage days is a business decision (open question 10).
+- Note: `ERROR404` days store 0 and so show a full day's "saving", and the spike hour day shows a negative one. Totals over the period are right, but day-level savings are distorted. Using the M5 spike hour marker, the dashboard can flag these days; whether to spread the spike hour over the outage days is a business decision (open question 10).
 
 **Phase D. Database (structural)**
 
@@ -476,7 +476,7 @@ Redis: config cache, status cache, cooldowns, idempotency and voltage windows. R
   | Full bypass | ≥ 100 % of baseline | Alarm (supersedes high consumption) |
 
 - **Operation hours increased** (NL only): hourly consumption above an activity threshold outside the site's NL window, or more active hours than configured. Linked to a high-consumption alarm as its likely cause.
-- **Recovery catch-up days are excluded:** when the M5 monitor marks a day as a catch-up spike after `ERROR404` slots, no high-consumption or bypass alarm is raised for it.
+- **Recovery spike hour days are excluded:** when the M5 monitor marks a day as a spike hour after `ERROR404` slots, no high-consumption or bypass alarm is raised for it.
 - Alarms are idempotent per (site, aisle, type, date). Emails go through the notifications queue.
 - Re-implement the DG-overtime alarm correctly (the legacy version never persisted).
 
@@ -503,7 +503,7 @@ Redis: config cache, status cache, cooldowns, idempotency and voltage windows. R
 7. Does one `sync/consumption` request make the gateway send both `hourlyConsumption` and `dailyConsumption`, or only hourly?
 8. After a verified hourly recovery, should `DailySiteReading` be re-summed from hourly (the alarm plan says yes), or keep relying on the gateway's daily recovery value?
 9. `synchronous_commit = off` for MQTT worker connections: yes or no?
-10. Catch-up spikes after `ERROR404`: only flag them (dashboard label, alarm suppression), or also spread the recovered kWh across the outage days for day-level savings?
+10. Spike hour spikes after `ERROR404`: only flag them (dashboard label, alarm suppression), or also spread the recovered kWh across the outage days for day-level savings?
 11. High consumption: is the rule "≥ 50 % of baseline" or a per-site absolute value (250 kWh on site 183), and does it apply per aisle, per site total, or both?
 12. NL hourly baseline outside the operation window: 0 (so 24 hourly values sum to the daily baseline)?
 13. Can an aisle name carry an explicit `NL` token (e.g. `HB-Part-1_NL`), or is NL always "not EL"?

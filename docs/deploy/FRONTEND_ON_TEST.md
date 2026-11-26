@@ -2,7 +2,7 @@
 
 Since 2026-11-17 the test server serves the current frontend
 (`Aviconncorp-new-migrated-frontend`, branch `main`) at **http://43.204.53.81/**.
-Every call (login, data, alarms, catch-up spread, baseline setup) goes to the
+Every call (login, data, alarms, consumption spike spread, baseline setup) goes to the
 same server's `/api/` (nginx → Django on 127.0.0.1:8000), so it shows the
 **test database** only. Main is not used.
 

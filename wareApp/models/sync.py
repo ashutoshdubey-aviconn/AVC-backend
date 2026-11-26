@@ -1,4 +1,4 @@
-"""Sync / recovery state, gateway status and catch-up spreads."""
+"""Sync / recovery state, gateway status and consumption spike spreads."""
 
 from django.db import models
 from django.utils import timezone
@@ -53,9 +53,9 @@ class RecoveryMonitor(models.Model):
     attempt = models.PositiveSmallIntegerField(default=1)
     # First hour that carries the consumption of an outage reported as
     # ERROR404 (the meter's cumulative difference lands here). Alarms skip it.
-    catch_up_at = models.DateTimeField(blank=True, null=True)
+    spike_at = models.DateTimeField(blank=True, null=True)
     # Hour starts ("YYYY-MM-DDTHH:MM:SS") the gateway answered ERROR404 for (no data on
-    # the gateway, stored as 0 kWh). Lets a catch-up spread fill exactly those hours
+    # the gateway, stored as 0 kWh). Lets a consumption spike spread fill exactly those hours
     # (wareApp/consumption_spike_spread.py); real 0 kWh hours are never taken for them.
     error_hours = models.JSONField(default=list, blank=True)
 
@@ -206,9 +206,9 @@ class HomeGatewayStatus(models.Model):
         return f"{self.home_gateway.hgw_id if self.home_gateway else 'No Gateway'} - ({self.latitude}, {self.longitude})"
 
 
-class CatchUpSpread(models.Model):
-    """One catch-up hour spread over the data gap before it (wareApp/consumption_spike_spread.py,
-    POST /api/catchUpSpread/; decided 2026-11-16, reworked 2026-11-20: spread hours are
+class ConsumptionSpikeSpread(models.Model):
+    """One spike hour spread over the data gap before it (wareApp/consumption_spike_spread.py,
+    POST /api/consumptionSpikeSpread/; decided 2026-11-16, reworked 2026-11-20: spread hours are
     real readings, manual or automatic, undo for 5 days). Kept for the record and for undo.
 
     Origin: Ashu
@@ -217,10 +217,10 @@ class CatchUpSpread(models.Model):
     site = models.ForeignKey(Site, on_delete=models.CASCADE)
     aisle_group = models.ForeignKey(AisleGroup, on_delete=models.CASCADE)
     leg_id = models.CharField(max_length=50)
-    catch_up_at = models.DateTimeField()
+    spike_at = models.DateTimeField()
     original_kwh = models.FloatField()
     gap_from = models.DateTimeField()
-    hours = models.PositiveIntegerField()  # the catch-up hour + the missing hours
+    hours = models.PositiveIntegerField()  # the spike hour + the missing hours
     share_kwh = models.FloatField()
     applied_by = models.CharField(max_length=150, blank=True, default="")
     applied_at = models.DateTimeField(auto_now_add=True)
@@ -228,14 +228,14 @@ class CatchUpSpread(models.Model):
     MANUAL, AUTOMATIC = "manual", "automatic"
     mode = models.CharField(max_length=10, choices=((MANUAL, "Manual"), (AUTOMATIC, "Automatic")), default=MANUAL)
     # One entry per hour of the spread, for checking and for undo:
-    # {"at": "YYYY-MM-DDTHH:MM:SS", "kind": "empty" | "no_data" | "catch_up", "before": kWh or null, "after": kWh}
-    # empty = no row (created), no_data = ERROR404 row stored as 0, catch_up = the catch-up hour.
+    # {"at": "YYYY-MM-DDTHH:MM:SS", "kind": "empty" | "no_data" | "spike_hour", "before": kWh or null, "after": kWh}
+    # empty = no row (created), no_data = ERROR404 row stored as 0, spike_hour = the spike hour.
     hours_detail = models.JSONField(default=list, blank=True)
 
     def __str__(self):
         """Text for this row in admin and logs: f'site {self.site_id} leg {self.leg_id}
-        {self.catch_up_at:%Y-%m-%d %H:%M}: {self.
+        {self.spike_at:%Y-%m-%d %H:%M}: {self.
 
         Origin: Ashu
         """
-        return f"site {self.site_id} leg {self.leg_id} {self.catch_up_at:%Y-%m-%d %H:%M}: {self.original_kwh} kWh / {self.hours} h"
+        return f"site {self.site_id} leg {self.leg_id} {self.spike_at:%Y-%m-%d %H:%M}: {self.original_kwh} kWh / {self.hours} h"

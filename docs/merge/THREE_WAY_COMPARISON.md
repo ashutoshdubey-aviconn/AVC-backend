@@ -21,14 +21,14 @@ Workbook: [`CODE_INVENTORY.xlsx`](CODE_INVENTORY.xlsx), sheet "Three-way compari
 |---|---|---|---|---|---|
 | **Ours replacing main** | 122 | 5 | **4, all deliberate fixes** (below) | 0 | none |
 | **Colleague replacing main** | 106 | 65 | **42** | 9 (6 the frontend calls) | `gateway-status/` |
-| **Colleague replacing ours** | 103 | 62 | **40** | 9 | `gateway-status/`, `baselineSetup/`, `catchUpSpread/`, `temp/dispatch/mail/` |
+| **Colleague replacing ours** | 103 | 62 | **40** | 9 | `gateway-status/`, `baselineSetup/`, `consumptionSpikeSpread/`, `temp/dispatch/mail/` |
 
 The 4 differences between ours and main that the frontend sees:
 - `forgot/` no longer returns the OTP in the response. That was a security hole on main: anyone could reset any password. A setting, `PASSWORD_RESET_RETURN_OTP`, can turn it back on for old clients.
 - `reset/` also accepts `Username`.
 - `alarmapi/` and `alarmTypeApi/` no longer read an `id` / `user_id` field that main reads but never uses.
 
-The response keys are the same, so the frontend screens work. Ours also adds three APIs the frontend now uses: baseline setup, catch-up spread, and gateway overheat mail.
+The response keys are the same, so the frontend screens work. Ours also adds three APIs the frontend now uses: baseline setup, consumption spike spread, and gateway overheat mail.
 
 CSVs:
 - [`ours_vs_main_apis_20261119.csv`](ours_vs_main_apis_20261119.csv)
@@ -46,10 +46,10 @@ CSVs:
 | Frontend contract | the reference | same, except the 4 fixes above | 42 of the 69 frontend APIs differ; 6 downloads return a fixed text |
 | DG fuel | `dg_fuel/` v2 (Loconav / Roadcast, sessions, Fuel Drain) | same package + fixes (provider credentials from `.env`, session and fuel-view fixes) | old fuel scripts + `fuel_service.py`; no `dg_fuel/` |
 | LoadData | `load_data/` (loaddatav1) | same + rollups only since the last rolled minute, failures kept as dead letters with a replay command | Redis `mqtt_pipeline` + 13 beat flush tasks (2–300 s) |
-| MQTT ingestion | `mqtt/routing.py` → Celery queues | batched consumption writes, site partitions, idempotency, dead letters, catch-up / spike handling | Redis list → dispatcher every 2 s → 6 queues |
-| Alarms raised | voltage, PF, consumption high / low, Fuel Drain, DG without load, legacy alarms | main's + **Meter Disconnected, Gateway Disconnected, Gateway Service / Modbus, Consumption Spike, Bypassed, Meter Reading Issue, Operation Hours, Gateway Overheat**; one alarm table, repeat rule, auto-close | main's types + **Mains Higher Consumption**; dashboard summary / live / **acknowledge** / daily digest; HIGH-only e-mail, 6 h cooldown |
+| MQTT ingestion | `mqtt/routing.py` → Celery queues | batched consumption writes, site partitions, idempotency, dead letters, spike hour / spike handling | Redis list → dispatcher every 2 s → 6 queues |
+| Alarms raised | voltage, PF, consumption high / low, Fuel Drain, DG without load, legacy alarms | main's + **Meter Disconnected, Gateway Disconnected, Gateway Service / Modbus, Consumption Spike, Bypassed, Meter Reading Issue, Operation Hours, Gateway Overheat**; one alarm table, repeat rule, auto-close | main's types + **Mains High Consumption**; dashboard summary / live / **acknowledge** / daily digest; HIGH-only e-mail, 6 h cooldown |
 | Alarm types defined but not raised | DG Overtime, Fuel Under Level, Mains Higher | the same three (N01 not started) | raises all 7 power / fuel types |
-| Baseline / data tools | — | baseline setup screen API, catch-up spread, rebuild commands | — |
+| Baseline / data tools | — | baseline setup screen API, consumption spike spread, rebuild commands | — |
 | Tests | 0 | **514** | 44 |
 | Code layout | one 11k-line `views.py` + packages | `views/` split by area (no logic change), `mqtt/`, `dg_fuel/`, `load_data/` | `views/` by area, `services/`, typed `constants.py`, Docker |
 
@@ -87,7 +87,7 @@ The colleague's code has 260–306 new functions, and lacks 138–162 of main's 
   2. drop DG fuel v2;
   3. need a new DB history;
   4. open a password-reset hole that lets anyone take over any account.
-- What it adds is still worth having: the alarm dashboard, acknowledge and digest, the notification policy, Mains Higher Consumption, the layout, Docker and tests. Port these onto ours one at a time.
+- What it adds is still worth having: the alarm dashboard, acknowledge and digest, the notification policy, Mains High Consumption, the layout, Docker and tests. Port these onto ours one at a time.
 - **Act now, whatever the merge decision:**
   - rotate the credentials committed in his repo;
   - don't deploy his `forgot/` / `reset/` anywhere;
