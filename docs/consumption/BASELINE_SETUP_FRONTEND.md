@@ -3,8 +3,8 @@
 **Built 2026-11-17** in `Aviconncorp-new-migrated-frontend`:
 `src/app/baseline/baseline-setup.component.*` and `baseline-setup.service.ts`
 (calls `environment.alarmApiUrl`, the test server). On the Baseline page
-(Super Admin) the **Automatic baseline** button opens the panel; the old
-per-aisle form is kept as "Set Baseline (one aisle)". Confirmations are inline
+(Super Admin) the **Automatic baseline** panel is shown open (the old
+per-aisle form was removed from the page on 2026-11-26). Confirmations are inline
 (no browser dialog). Checked in Chrome on site 114 (preview only, cancelled).
 
 For the frontend developer. Backend rules and workflow:
@@ -25,9 +25,14 @@ API answers them with HTTP 403.
 
 ## Where
 
-On the site's **Baseline** page (where the per-aisle "Set Baseline" buttons
-are today), add a button **"Automatic baseline"** that opens this screen. Keep
-the old per-aisle buttons for single corrections.
+On the site's **Baseline** page, under the Baseline Breakup History chart. Since
+2026-11-26 the panel is always open there (no toggle button, no close button)
+and the old one-aisle "Set Baseline" table is removed from the page (its APIs
+`saveBaseline/` / `fetchBaseline/` still exist). The page header is fixed:
+breadcrumb Home › Customer Page (Super Admin) › <site name> (back to the Site
+page) › Baseline, and the title "<site name> › Baseline" stays visible while
+scrolling. `app-baseline-setup` takes `[closable]="false"` there (default true
+shows the close button).
 
 ## Screen layout
 
