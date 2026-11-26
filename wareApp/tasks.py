@@ -430,18 +430,6 @@ def check_consumption_spikes():
     return spike_alarms.scan()
 
 
-@app.task(queue="queue2_processing")
-@_with_database_connection_cleanup
-def auto_spread_catch_ups():
-    """Spread clear catch-up hours at night / on Sunday; e-mail the ones that need a manual spread.
-
-    Origin: Ashu
-    """
-    from wareApp import catch_up_spread
-
-    return catch_up_spread.auto_spread()
-
-
 @_with_database_connection_cleanup
 def _save_load_data(site_id, gateway_id, message):
     """Saves one LoadData packet and its roll-ups (our LoadData code, wareApp/load_data/).

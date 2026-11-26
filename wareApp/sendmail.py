@@ -597,7 +597,7 @@ def send_alarm_email(alarm_name, site_id, details, alarm_type=None):
 
 def send_software_team_email(subject, site_id, details):
     """Notice for the software team only (not the site's ground team), same layout as the alarm
-    e-mails: e.g. catch-up hours that need a manual spread (wareApp/catch_up_spread.py).
+    e-mails (no caller since the automatic catch-up spread was removed on 2026-11-25).
     Recipients: alarm_recipients.SOFTWARE_TEAM, else ALARM_EMAIL_DEFAULT_TO; ALARM_EMAIL_OVERRIDE_TO
     replaces them on test servers.
 

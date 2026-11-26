@@ -1,4 +1,4 @@
-"""Catch-up spread (wareApp/catch_up_spread.py, POST /api/catchUpSpread/).
+"""Catch-up spread (wareApp/consumption_spike_spread.py, POST /api/catchUpSpread/).
 
 The site 114 case of 16 Nov: normal hours on 14 Nov until 19:00, nothing on
 15 Nov, then 09:00 on 16 Nov carries the whole gap (43.60 kWh). Rules of
@@ -9,13 +9,12 @@ at night for clear cases.
 """
 
 from datetime import date, datetime, time, timedelta
-from unittest import mock
 
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from rest_framework.test import APIClient
 
-from wareApp import catch_up_spread
+from wareApp import consumption_spike_spread
 from wareApp.models import (
     AisleGroup, AisleSyncRecoveryStatus, AlarmNotifications, CatchUpSpread, DailySiteReading, HourlySiteReading,
     RecoveryMonitor, Site, SiteBaseline, User,
@@ -26,7 +25,6 @@ D14, D15, D16 = date(2026, 11, 14), date(2026, 11, 15), date(2026, 11, 16)
 CATCH_UP = datetime(2026, 11, 16, 9)
 GAP_FROM = datetime(2026, 11, 14, 20)
 SHARE = 43.60 / 38
-NIGHT = datetime(2026, 11, 16, 22, 0)  # Monday 22:00, in the automatic window
 
 
 class SpreadTestData(TestCase):
@@ -84,7 +82,7 @@ class SpreadTestData(TestCase):
 
 class CatchUpSpreadTests(SpreadTestData):
     def test_preview_finds_the_catch_up_and_changes_nothing(self):
-        items = catch_up_spread.plan(self.site, "2026/11/16")
+        items = consumption_spike_spread.plan(self.site, "2026/11/16")
         self.assertEqual(len(items), 1)
         preview = items[0][1]
         self.assertEqual((preview["catch_up_at"], preview["gap_from"], preview["gap_to"]),
@@ -99,8 +97,8 @@ class CatchUpSpreadTests(SpreadTestData):
         self.assertEqual(HourlySiteReading.objects.count(), 30)  # nothing written
 
     def test_apply_makes_real_hours_recomputes_days_and_records_every_hour(self):
-        items = catch_up_spread.plan(self.site, D16)
-        (spread,) = catch_up_spread.apply(self.site, items)
+        items = consumption_spike_spread.plan(self.site, D16)
+        (spread,) = consumption_spike_spread.apply(self.site, items)
         self.assertFalse(HourlySiteReading.objects.filter(is_estimated=True).exists())  # real readings now
         self.assertEqual(HourlySiteReading.objects.count(), 30 + 37)
         self.assertAlmostEqual(self.kwh_at(CATCH_UP), SHARE)
@@ -119,48 +117,48 @@ class CatchUpSpreadTests(SpreadTestData):
                                                   "after": round(SHARE, 6)})
         self.assertEqual(spread.hours_detail[-1]["kind"], "catch_up")
         self.assertEqual(spread.hours_detail[-1]["before"], 43.60)
-        self.assertEqual(catch_up_spread.plan(self.site, D16), [])  # nothing left to spread
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])  # nothing left to spread
 
     def test_undo_within_five_days_restores_everything_then_not_any_more(self):
-        (spread,) = catch_up_spread.apply(self.site, catch_up_spread.plan(self.site, D16))
-        self.assertEqual(catch_up_spread.undo(spread, now=spread.applied_at + timedelta(days=4)), 37)
+        (spread,) = consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
+        self.assertEqual(consumption_spike_spread.undo(spread, now=spread.applied_at + timedelta(days=4)), 37)
         self.assertEqual(HourlySiteReading.objects.count(), 30)
         self.assertEqual(self.kwh_at(CATCH_UP), 43.60)
         self.assertAlmostEqual(self.daily(D14), 24.0)
         self.assertEqual(self.daily(D15), 0.0)
-        with self.assertRaises(catch_up_spread.SpreadError):
-            catch_up_spread.undo(spread)
-        (again,) = catch_up_spread.apply(self.site, catch_up_spread.plan(self.site, D16))
+        with self.assertRaises(consumption_spike_spread.SpreadError):
+            consumption_spike_spread.undo(spread)
+        (again,) = consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
         late = again.applied_at + timedelta(days=5, minutes=1)
-        self.assertFalse(catch_up_spread.can_undo(again, late))
-        with self.assertRaisesMessage(catch_up_spread.SpreadError, "undo was possible for 5 days"):
-            catch_up_spread.undo(again, now=late)
+        self.assertFalse(consumption_spike_spread.can_undo(again, late))
+        with self.assertRaisesMessage(consumption_spike_spread.SpreadError, "undo was possible for 5 days"):
+            consumption_spike_spread.undo(again, now=late)
 
     def test_changed_since_preview_is_refused(self):
-        items = catch_up_spread.plan(self.site, D16)
+        items = consumption_spike_spread.plan(self.site, D16)
         HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=40.0)
-        with self.assertRaises(catch_up_spread.SpreadError):
-            catch_up_spread.apply(self.site, items)
+        with self.assertRaises(consumption_spike_spread.SpreadError):
+            consumption_spike_spread.apply(self.site, items)
         self.assertEqual(HourlySiteReading.objects.count(), 30)
 
     def test_big_first_hour_without_earlier_readings_is_reported(self):
         HourlySiteReading.objects.filter(reading_from__date=D14).delete()
         not_spreadable = []
-        self.assertEqual(catch_up_spread.plan(self.site, D16, not_spreadable=not_spreadable), [])
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16, not_spreadable=not_spreadable), [])
         self.assertEqual((not_spreadable[0]["at"], not_spreadable[0]["kwh"]), ("2026/11/16 09:00", 43.6))
         self.assertIn("gap's start is unknown", not_spreadable[0]["reason"])
 
     def test_normal_hour_after_a_gap_and_a_huge_jump(self):
         HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=1.3)
-        self.assertEqual(catch_up_spread.plan(self.site, D16), [])  # genuine: not a catch-up
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])  # genuine: not a catch-up
         HourlySiteReading.objects.filter(reading_from=CATCH_UP).update(unit_consumption=3000.0)
-        (_, preview) = catch_up_spread.plan(self.site, D16)[0]
+        (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertTrue(preview["manual_required"])
         self.assertTrue(any("meter jump" in w for w in preview["warnings"]))
 
     def test_spread_days_not_matching_the_daily_average_need_a_manual_spread(self):
         DailySiteReading.objects.filter(reading_for__lt=D14).update(unit_consumption=80.0)
-        (_, preview) = catch_up_spread.plan(self.site, D16)[0]
+        (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertTrue(preview["manual_required"])
         self.assertIn("daily average is 80.0 kWh", preview["warnings"][0])
 
@@ -182,19 +180,19 @@ class NoDataAndReadinessTests(SpreadTestData):
 
     def test_error404_hours_are_the_gap_and_are_filled_then_put_back_to_zero(self):
         self.zero_gap()
-        (_, preview) = catch_up_spread.plan(self.site, D16)[0]
+        (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertEqual((preview["empty_hours"], preview["no_data_hours"]), (0, 37))
-        (spread,) = catch_up_spread.apply(self.site, catch_up_spread.plan(self.site, D16))
+        (spread,) = consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
         self.assertAlmostEqual(self.kwh_at(GAP_FROM), SHARE)
         self.assertEqual(HourlySiteReading.objects.count(), 30 + 37)  # updated, none created
         self.assertEqual(spread.hours_detail[0]["kind"], "no_data")
-        self.assertEqual(catch_up_spread.undo(spread), 37)
+        self.assertEqual(consumption_spike_spread.undo(spread), 37)
         self.assertEqual(self.kwh_at(GAP_FROM), 0.0)
         self.assertEqual(self.kwh_at(CATCH_UP), 43.60)
 
     def test_older_requests_without_error_hours_use_the_zero_run_before_the_catch_up(self):
         self.zero_gap(error_hours=False)
-        (_, preview) = catch_up_spread.plan(self.site, D16)[0]
+        (_, preview) = consumption_spike_spread.plan(self.site, D16)[0]
         self.assertEqual(preview["no_data_hours"], 37)
 
     def test_real_zero_hours_are_not_a_gap(self):
@@ -203,34 +201,34 @@ class NoDataAndReadinessTests(SpreadTestData):
                 associated_Site=self.site, aisle_group=self.aisle, leg_id=self.leg, unit_consumption=0.0,
                 reading_from=at, reading_to=at + timedelta(minutes=59, seconds=59), is_visible=True,
             )
-        self.assertEqual(catch_up_spread.plan(self.site, D16), [])
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16), [])
 
     def test_waiting_until_synced_recovered_and_the_next_hour_is_in(self):
         HourlySiteReading.objects.filter(reading_from=CATCH_UP + timedelta(hours=1)).delete()
         waiting = []
-        self.assertEqual(catch_up_spread.plan(self.site, D16, waiting=waiting), [])
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16, waiting=waiting), [])
         self.assertIn("hour after the catch-up", waiting[0]["reason"])
         self.hours(D16, [10], 1.2)
         status = AisleSyncRecoveryStatus.objects.create(site=self.site, home_gateway_id="gw", aisle_group=self.aisle,
                                                         leg_id=str(self.leg), sync_status="missing")
         waiting = []
-        self.assertEqual(catch_up_spread.plan(self.site, D16, waiting=waiting), [])
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16, waiting=waiting), [])
         self.assertIn("not synced yet (missing)", waiting[0]["reason"])
         status.sync_status = "recovered"
         status.save()
         RecoveryMonitor.objects.create(site=self.site, leg_id=str(self.leg), recovery_type="hourly_consumption",
                                        status="requested", missing_from=GAP_FROM)
         waiting = []
-        self.assertEqual(catch_up_spread.plan(self.site, D16, waiting=waiting), [])
+        self.assertEqual(consumption_spike_spread.plan(self.site, D16, waiting=waiting), [])
         self.assertIn("recovery of the gap is still running", waiting[0]["reason"])
         RecoveryMonitor.objects.update(status="failed", is_active=False)
-        self.assertEqual(len(catch_up_spread.plan(self.site, D16)), 1)
+        self.assertEqual(len(consumption_spike_spread.plan(self.site, D16)), 1)
 
     def test_recovery_leaves_spread_hours_and_days_alone(self):
-        catch_up_spread.apply(self.site, catch_up_spread.plan(self.site, D16))
-        hours = catch_up_spread.spread_hours(self.site.id, self.leg, datetime(2026, 11, 14), datetime(2026, 11, 17))
+        consumption_spike_spread.apply(self.site, consumption_spike_spread.plan(self.site, D16))
+        hours = consumption_spike_spread.spread_hours(self.site.id, self.leg, datetime(2026, 11, 14), datetime(2026, 11, 17))
         self.assertEqual((min(hours), max(hours), len(hours)), (GAP_FROM, CATCH_UP, 38))
-        self.assertEqual(catch_up_spread.spread_days(self.site.id, self.leg, date(2026, 11, 13), date(2026, 11, 17)),
+        self.assertEqual(consumption_spike_spread.spread_days(self.site.id, self.leg, date(2026, 11, 13), date(2026, 11, 17)),
                          {D14, D15, D16})
 
     def test_a_big_hour_after_a_gap_is_a_catch_up_not_a_meter_jump(self):
@@ -239,40 +237,6 @@ class NoDataAndReadinessTests(SpreadTestData):
         self.assertEqual(spike.kind, "catch_up")
         (spike,) = find_spikes(rows[:5] + [(datetime(2026, 11, 16, 5), 43.6)], datetime(2026, 11, 16), 36.72)
         self.assertEqual(spike.kind, "jump")  # no gap before it
-
-
-@override_settings(CATCH_UP_AUTO_FROM_HOUR=19, CATCH_UP_AUTO_UNTIL_HOUR=11)
-class AutoSpreadTests(SpreadTestData):
-    def test_window_is_night_and_all_sunday(self):
-        self.assertTrue(catch_up_spread.in_auto_window(datetime(2026, 11, 16, 19, 0)))
-        self.assertTrue(catch_up_spread.in_auto_window(datetime(2026, 11, 17, 10, 59)))
-        self.assertFalse(catch_up_spread.in_auto_window(datetime(2026, 11, 17, 11, 0)))
-        self.assertFalse(catch_up_spread.in_auto_window(datetime(2026, 11, 17, 18, 59)))
-        self.assertTrue(catch_up_spread.in_auto_window(datetime(2026, 11, 22, 14, 0)))  # Sunday
-
-    @mock.patch("wareApp.mqtt.services.notifications.notify")
-    def test_clear_case_is_spread_automatically(self, notify):
-        self.assertIn("outside", catch_up_spread.auto_spread(now=datetime(2026, 11, 16, 14, 0)))
-        self.assertFalse(CatchUpSpread.objects.exists())
-        summary = catch_up_spread.auto_spread(now=NIGHT)
-        self.assertIn("spread=1", summary)
-        spread = CatchUpSpread.objects.get()
-        self.assertEqual((spread.mode, spread.applied_by), ("automatic", "automatic"))
-        self.spike.refresh_from_db()
-        self.assertIn("Spread (automatic)", self.spike.to_do)
-        notify.assert_not_called()
-
-    @mock.patch("wareApp.mqtt.services.notifications.notify")
-    def test_doubtful_case_is_left_and_e_mailed_once(self, notify):
-        DailySiteReading.objects.filter(reading_for__lt=D14).update(unit_consumption=80.0)
-        self.assertIn("manual_required=1", catch_up_spread.auto_spread(now=NIGHT))
-        self.assertFalse(CatchUpSpread.objects.exists())
-        self.assertEqual(notify.call_count, 1)
-        _, subject, site_id, details = notify.call_args[0]
-        self.assertEqual((subject, site_id), ("Catch-up spread: manual spread required", self.site.id))
-        self.assertIn("daily average", details[1][1])
-        catch_up_spread.auto_spread(now=NIGHT + timedelta(minutes=30))
-        self.assertEqual(notify.call_count, 1)  # not e-mailed again
 
 
 class CatchUpSpreadApiTests(SpreadTestData):

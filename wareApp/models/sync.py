@@ -56,7 +56,7 @@ class RecoveryMonitor(models.Model):
     catch_up_at = models.DateTimeField(blank=True, null=True)
     # Hour starts ("YYYY-MM-DDTHH:MM:SS") the gateway answered ERROR404 for (no data on
     # the gateway, stored as 0 kWh). Lets a catch-up spread fill exactly those hours
-    # (wareApp/catch_up_spread.py); real 0 kWh hours are never taken for them.
+    # (wareApp/consumption_spike_spread.py); real 0 kWh hours are never taken for them.
     error_hours = models.JSONField(default=list, blank=True)
 
     class Meta:
@@ -207,7 +207,7 @@ class HomeGatewayStatus(models.Model):
 
 
 class CatchUpSpread(models.Model):
-    """One catch-up hour spread over the data gap before it (wareApp/catch_up_spread.py,
+    """One catch-up hour spread over the data gap before it (wareApp/consumption_spike_spread.py,
     POST /api/catchUpSpread/; decided 2026-11-16, reworked 2026-11-20: spread hours are
     real readings, manual or automatic, undo for 5 days). Kept for the record and for undo.
 

@@ -1,9 +1,12 @@
 # Catch-up spread
 
-Since 2026-11-16, reworked 2026-11-20 (rules agreed with the user). Code: `wareApp/catch_up_spread.py`,
-API `CatchUpSpreadApi` in `wareApp/views/catch_up.py`, Celery task `auto_spread_catch_ups`,
+**Renamed 2026-11-25:** backend module `wareApp/consumption_spike_spread.py` (was `catch_up_spread.py`), tests `test_consumption_spike_spread.py`, frontend `consumption-spike-spread.component` (`<app-consumption-spike-spread>`, was `catch-up-spread`). API `/api/catchUpSpread/`, model `CatchUpSpread` and its table are unchanged.
+
+Since 2026-11-16, reworked 2026-11-20 (rules agreed with the user); the automatic night spread was
+removed on 2026-11-25 (declined by the team lead): **spreading is manual only**. Code:
+`wareApp/consumption_spike_spread.py`, API `CatchUpSpreadApi` in `wareApp/views/catch_up.py`,
 models `CatchUpSpread` (migrations 0114, 0115) and `RecoveryMonitor.error_hours` (0115).
-Frontend: site page → **Spread catch-up** (`catch-up-spread.component`).
+Frontend: site page → **Consumption Spike Spread** (button was “Spread catch-up” until 25 Nov) (`consumption-spike-spread.component`).
 
 ## Why
 
@@ -45,15 +48,15 @@ The gap start must be known: a real reading in the 31 days before (else **not sp
 
 ## Clear case or manual spread required
 
-| Check | Clear (automatic allowed) | Otherwise |
+| Check | Clear | Otherwise |
 |---|---|---|
 | Share per hour | ≤ 3 × the normal hour | "probably more than a catch-up (meter jump?)" |
 | Spread day (share × 24) vs the aisle's daily average (median of the non-zero days in the 14 days before the gap) | 0.5–1.5 × | "a spread day would be X kWh, the aisle's daily average is Y kWh" |
 | Daily average known | yes | "no daily average before the gap" |
 
 There is no fixed gap-length limit: a long gap is fine when its spread days match the daily average.
-A case with a reason is shown with **Manual spread required**, is not ticked by default, and is never
-spread automatically.
+A case with a reason is shown with **Manual spread required** and is not ticked by default; a clear case
+is ticked, but nothing is spread until a Super Admin presses Spread.
 
 ## What a spread does
 
@@ -69,10 +72,10 @@ One transaction per catch-up:
   hour get the share, with the aisle's hourly baseline and saving; they are **real readings** (no
   estimated mark);
 * **hourly and daily** of every touched day are recalculated (a missing day such as 15 Nov is created);
-* that day's Consumption Spike alarm is closed: "Spread (manual|automatic): 09:00 43.60 kWh over 38 h
+* that day's Consumption Spike alarm is closed: "Spread (manual): 09:00 43.60 kWh over 38 h
   from 14 Nov 20:00 (catch-up)";
 * a `CatchUpSpread` row records site, aisle, catch-up hour, original kWh, gap, hours, share, **mode**
-  (manual with the user / automatic), when, and **one line per hour** (`hours_detail`: hour, kind
+  (manual, with the user; old rows from 20–23 Nov may say automatic), when, and **one line per hour** (`hours_detail`: hour, kind
   `empty` / `no_data` / `catch_up`, kWh before, kWh after).
 
 Total energy does not change.
@@ -86,19 +89,13 @@ Possible for **5 days** after the spread (`undo_until`), then the link shows "cl
 refuses. Undo uses the per-hour record: created hours removed, ERROR404 hours back to 0, the catch-up
 hour back to its original kWh, days recalculated.
 
-## Automatic spread (night job)
+## Automatic spread (removed 2026-11-25)
 
-Celery beat task `auto_spread_catch_ups` every `CATCH_UP_AUTO_SECONDS` (1800). It works only
-**19:00–11:00 every day and all day on Sunday** (`CATCH_UP_AUTO_FROM_HOUR` / `_UNTIL_HOUR`), when nobody
-is on duty, over the last `CATCH_UP_AUTO_DAYS` (3) days of every monitored site:
-
-* clear cases are spread with mode **automatic**;
-* cases needing a manual spread are left, and the **software team** gets one e-mail per site per run
-  listing the new ones with their reason ("Catch-up spread: manual spread required"); each catch-up is
-  e-mailed once (14 days).
-
-First run on test (20 Nov 23:52): 49 catch-ups of site 114 spread (18–20 Nov), 4 e-mailed (spread days
-1.6–1.8 × the daily average), 18 waiting.
+From 20 to 25 Nov a Celery beat task (`auto_spread_catch_ups`, 19:00–11:00 and all Sunday) spread clear
+cases by itself and e-mailed the doubtful ones to the software team. The team lead declined automatic
+spreading, so on 25 Nov the task, its beat entry, the `CATCH_UP_AUTO_*` settings, `auto_spread` /
+`in_auto_window` and their 3 tests were removed. The `mode` field keeps the value `automatic` so the
+spreads it made (50 on test, 20–23 Nov) still show in the history and can be undone while inside 5 days.
 
 ## API
 
@@ -128,7 +125,7 @@ Preview response (shortened):
   "waiting": [{"leg_id": "680", "aisle_name": "F2-E~G Block", "at": "2026/11/20 10:00", "kwh": 5.1,
                "missing_hours": 5, "reason": "recovery of the gap is still running (asked from the gateway)"}],
   "not_spreadable": [],
-  "applied_spreads": [{"id": 12, "mode": "automatic", "applied_by": "automatic", "applied_at": "2026/11/20 23:52",
+  "applied_spreads": [{"id": 12, "mode": "manual", "applied_by": "admin", "applied_at": "2026/11/20 23:52",
                        "can_undo": true, "undo_until": "2026/11/25 23:52", "empty_hours": 5, "no_data_hours": 0, "...": "..."}]
 }
 ```
@@ -140,31 +137,29 @@ undo after 5 days, history longer than 92 days).
 
 ## Frontend
 
-Site page → **Spread catch-up** (or **Spread…** on a Consumption Spike row):
+Site page → **Consumption Spike Spread** (or **Spread…** on a Consumption Spike row):
 
 1. Day picker → table of catch-ups to spread: gap (with "N without data · M ERROR404"), share, normal
    hour, day totals before → after; **Manual spread required** tag and reason on doubtful rows (not
    ticked).
 2. **Waiting for sync / recovery** and **cannot be spread** lists with the reason.
 3. Tick → **Spread N catch-up hour(s)…** → inline confirmation.
-4. **Spread on this day**: each spread as **Manual · user** or **Automatic**, Undo with "until …" for 5
+4. **Spread on this day**: each spread as **Manual · user** (old ones may show **Automatic**), Undo with "until …" for 5
    days, then "closed (5 days passed)".
 5. **History**: date range, every spread (manual / automatic, undo state); click the hours to see each
    hour before → after.
 
 ## Tests
 
-`wareApp/tests/test_catch_up_spread.py` (18): preview of the site 114 case changes nothing; apply makes
+`wareApp/tests/test_consumption_spike_spread.py` (15): preview of the site 114 case changes nothing; apply makes
 real hours, recalculates 14 / 15 / 16 Nov, keeps the total energy, closes the spike, records every
 hour; undo within 5 days and refused after; ERROR404 hours are the gap (and the older-request
 fallback); real 0 kWh hours are not a gap; waiting until synced / recovered / next hour in; daily-
 average and meter-jump doubts; recovery leaves spread hours and days alone; a big hour after a gap is a
-catch-up, not a meter jump; night window; automatic spread of a clear case; doubtful case e-mailed
-once; API preview / apply / undo / history, permissions and errors. Frontend:
-`catch-up-spread.component.spec.ts`.
+catch-up, not a meter jump; API preview / apply / undo / history, permissions and errors. Frontend:
+`consumption-spike-spread.component.spec.ts`.
 
 ## Rolling back
 
-Undo the spreads within 5 days (API or `catch_up_spread.undo`), set `CATCH_UP_AUTO_SECONDS=0` to stop
-the night job, then revert the commit. Before migration 0115 on test, the spreads and their hours were
+Undo the spreads within 5 days (API or `consumption_spike_spread.undo`), then revert the commit. Before migration 0115 on test, the spreads and their hours were
 saved in `fov2_backup_catchupspread_20261120` and `fov2_backup_spread_hours_20261120`.

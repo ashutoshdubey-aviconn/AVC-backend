@@ -1,4 +1,4 @@
-"""Catch-up spread API (wareApp/catch_up_spread.py, docs/consumption/CATCH_UP_SPREAD.md)."""
+"""Catch-up spread API (wareApp/consumption_spike_spread.py, docs/consumption/CATCH_UP_SPREAD.md)."""
 
 from datetime import datetime, time, timedelta
 
@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from wareApp import catch_up_spread
+from wareApp import consumption_spike_spread
 from wareApp.models import CatchUpSpread, Site
 
 __all__ = ["CatchUpSpreadApi"]
@@ -27,10 +27,10 @@ def _spread_dict(s, now, detail=False):
         "gap_from": f"{s.gap_from:%Y/%m/%d %H:%M}", "hours": s.hours, "share_kwh": round(s.share_kwh, 3),
         "mode": s.mode, "applied_by": s.applied_by, "applied_at": f"{s.applied_at:%Y/%m/%d %H:%M}",
         "undone_at": f"{s.undone_at:%Y/%m/%d %H:%M}" if s.undone_at else None,
-        "undo_until": f"{catch_up_spread.undo_until(s):%Y/%m/%d %H:%M}",
-        "can_undo": catch_up_spread.can_undo(s, now),
-        "empty_hours": sum(1 for h in s.hours_detail if h.get("kind") == catch_up_spread.EMPTY),
-        "no_data_hours": sum(1 for h in s.hours_detail if h.get("kind") == catch_up_spread.NO_DATA),
+        "undo_until": f"{consumption_spike_spread.undo_until(s):%Y/%m/%d %H:%M}",
+        "can_undo": consumption_spike_spread.can_undo(s, now),
+        "empty_hours": sum(1 for h in s.hours_detail if h.get("kind") == consumption_spike_spread.EMPTY),
+        "no_data_hours": sum(1 for h in s.hours_detail if h.get("kind") == consumption_spike_spread.NO_DATA),
     }
     if detail:
         body["hours_detail"] = s.hours_detail
@@ -54,12 +54,12 @@ def _history(site, data, now):
 
     Origin: Ashu
     """
-    to_day = catch_up_spread.parse_day(data.get("to") or now.date())
-    from_day = catch_up_spread.parse_day(data.get("from") or (to_day - timedelta(days=30)))
+    to_day = consumption_spike_spread.parse_day(data.get("to") or now.date())
+    from_day = consumption_spike_spread.parse_day(data.get("from") or (to_day - timedelta(days=30)))
     if from_day > to_day:
-        raise catch_up_spread.SpreadError("from is after to")
+        raise consumption_spike_spread.SpreadError("from is after to")
     if (to_day - from_day).days > HISTORY_MAX_DAYS:
-        raise catch_up_spread.SpreadError(f"history covers at most {HISTORY_MAX_DAYS} days")
+        raise consumption_spike_spread.SpreadError(f"history covers at most {HISTORY_MAX_DAYS} days")
     rows = (
         CatchUpSpread.objects.filter(
             site=site, catch_up_at__gte=datetime.combine(from_day, time.min),
@@ -99,7 +99,7 @@ class CatchUpSpreadApi(APIView):
                 spread = CatchUpSpread.objects.filter(id=data.get("undo")).first()
                 if spread is None:
                     return Response({"status": 400, "error": "unknown spread id"}, status=400)
-                reverted = catch_up_spread.undo(spread, request.user)
+                reverted = consumption_spike_spread.undo(spread, request.user)
                 return Response({"status": 200, "undone": spread.id, "hours_reverted": reverted,
                                  "estimated_hours_removed": reverted})
             site = Site.objects.filter(id=data.get("site_id")).first()
@@ -108,20 +108,20 @@ class CatchUpSpreadApi(APIView):
             if str(data.get("history", "")).lower() in ("1", "true", "yes"):
                 return Response(_history(site, data, now))
             not_spreadable, waiting = [], []
-            items = catch_up_spread.plan(site, data.get("day"), data.get("legs"), not_spreadable, waiting)
-            day = catch_up_spread.parse_day(data.get("day"))
+            items = consumption_spike_spread.plan(site, data.get("day"), data.get("legs"), not_spreadable, waiting)
+            day = consumption_spike_spread.parse_day(data.get("day"))
             body = {"status": 200, "applied": False, "catch_ups": [preview for _, preview in items],
                     "waiting": waiting, "not_spreadable": not_spreadable,
                     "applied_spreads": _applied_spreads(site, day, now)}
             if str(data.get("apply", "")).lower() in ("1", "true", "yes"):
                 if not items:
                     return Response({"status": 400, "error": "no catch-up hour to spread"}, status=400)
-                done = catch_up_spread.apply(site, items, request.user, CatchUpSpread.MANUAL)
+                done = consumption_spike_spread.apply(site, items, request.user, CatchUpSpread.MANUAL)
                 body["applied"] = True
                 body["applied_spreads"] = _applied_spreads(site, day, now)
                 body["spreads"] = [{"id": s.id, "leg_id": s.leg_id, "catch_up_at": f"{s.catch_up_at:%Y/%m/%d %H:%M}",
                                     "hours": s.hours, "share_kwh": round(s.share_kwh, 3), "mode": s.mode}
                                    for s in done]
-        except catch_up_spread.SpreadError as error:
+        except consumption_spike_spread.SpreadError as error:
             return Response({"status": 400, "error": str(error)}, status=400)
         return Response(body)

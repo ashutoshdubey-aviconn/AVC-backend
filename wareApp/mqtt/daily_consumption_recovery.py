@@ -93,7 +93,7 @@ def handle_daily_consumption_recovery_message(site, location_id, gateway_id, mes
                 "energy_saved": saving,
             }
 
-        from wareApp.catch_up_spread import spread_days
+        from wareApp.consumption_spike_spread import spread_days
 
         spread = spread_days(site.id, aisle_group_id, min(slots), max(slots)) if slots else set()
         scope = RecoveryScope.aisle(aisle_group)

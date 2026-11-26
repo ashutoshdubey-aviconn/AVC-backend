@@ -187,7 +187,7 @@ add("D34", "Frontend API handoff workbook", "Docs / frontend", "Done",
     "values to show.", "2026-11-21", "2026-11-21", "-", "-", "Hand it to the frontend developer.", "-",
     "docs/features/FRONTEND_API_HANDOFF.xlsx", "-")
 add("D33", "Data sync / recovery status screen", "Recovery / frontend", "Done",
-    "Site page -> Data sync (Super Admin), per aisle and power source (no gap details, decided 20 Nov): healthy = "
+    "Site page -> Sync/Recovery Status (Super Admin), per aisle and power source (no gap details, decided 20 Nov): healthy = "
     "Synced / recovery Not needed / last sync time; gap filled = Synced / Recovered / last recovered time; no "
     "data = Syncing / Not received / last data time + Attempts (times asked from the gateway, e.g. 3 of 3, last "
     "asked). Counts and a Synced / Syncing filter; below, the recovery requests (status filter, paging). New "
@@ -392,7 +392,7 @@ api("D01, D14, F02, O02", "/api/catchUpSpread/", "POST", "Token, Super_Admin",
     '{"site_id": 114, "history": true, "from": "2026/11/01", "to": "2026/11/20"}',
     "catch_ups[] (gap, empty / no_data hours, share, days before / after, daily average, manual_required, warnings), "
     "waiting[], not_spreadable[], applied_spreads[] (mode, can_undo, undo_until); history: spreads[] with hours_detail",
-    FE + "alarm/catch-up-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows",
+    FE + "alarm/consumption-spike-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows",
     "Done", "-")
 api("D08, F03", "/api/baselineSetup/", "POST", "Token, Super_Admin", "sample days, aisles, apply flag",
     "per-aisle baselines (preview), errors, warnings, site total", FE + "baseline/baseline-setup.service.ts, baseline-setup.component.ts",
@@ -421,7 +421,7 @@ api("D33", "/api/syncStatus/", "GET", "Token, Super_Admin", "?site_id=114",
     "(aisle / power_source), object_name, leg_id, power_source, sync (synced / syncing / unknown), sync_display, "
     "last_sync_at, recovery (not_needed / recovered / not_received / received), recovery_display, "
     "last_recovered_at, attempts, max_attempts, last_requested_at",
-    FE + "alarm/sync-status.component.ts (site page -> Data sync button)", "Done", "-")
+    FE + "alarm/sync-status.component.ts (site page -> Sync/Recovery Status button)", "Done", "-")
 api("D33", "/api/recoveryHistory/", "GET", "Token, Super_Admin",
     "?site_id=114&status=failed&recovery_type=hourly_consumption&limit=20&offset=0",
     "count, limit, offset, results[]: recovery_type, status, gateway_id, object_name, missing_from / missing_to, "

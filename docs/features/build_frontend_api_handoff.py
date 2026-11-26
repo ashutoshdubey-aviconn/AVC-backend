@@ -95,7 +95,7 @@ CALLS = [
             "finds those hours: the gap is hours without a row and ERROR404 hours (stored as 0); the first hour after "
             "is > 3 x the aisle's normal hour. Offered only when the aisle is synced again, the next hour is in and "
             "recovery has ended. The share is flat: kWh / (gap hours + 1).",
-        screen="alarm/catch-up-spread.component.ts (site page -> Spread catch-up, or Spread... on a Consumption "
+        screen="alarm/consumption-spike-spread.component.ts (site page -> Consumption Spike Spread, or Spread... on a Consumption "
                "Spike row)",
     ),
     dict(
@@ -123,7 +123,7 @@ CALLS = [
             "and daily of every touched day are recalculated, the day's Consumption Spike alarm is closed, and a record "
             "keeps every hour (before -> after) and mode manual with the user. Total energy unchanged. Recovery replies "
             "never change spread hours afterwards.",
-        screen="alarm/catch-up-spread.component.ts ('Spread N catch-up hour(s)...' -> 'Yes, spread')",
+        screen="alarm/consumption-spike-spread.component.ts ('Spread N catch-up hour(s)...' -> 'Yes, spread')",
     ),
     dict(
         feature="Catch-up spread", call="Undo a spread (within 5 days)", method="POST", url="/api/catchUpSpread/",
@@ -137,7 +137,7 @@ CALLS = [
                "'unknown spread id'; 403; 401",
         how="Created hours are removed, ERROR404 hours go back to 0, the catch-up hour back to its original kWh, and "
             "the days are recalculated. Only while can_undo is true (5 days after the spread); then show 'closed'.",
-        screen="alarm/catch-up-spread.component.ts (Undo -> 'Yes, undo')",
+        screen="alarm/consumption-spike-spread.component.ts (Undo -> 'Yes, undo')",
     ),
     dict(
         feature="Catch-up spread", call="Spread history of a site", method="POST", url="/api/catchUpSpread/",
@@ -153,7 +153,7 @@ CALLS = [
         errors="400 {error}: 'from is after to', 'history covers at most 92 days'; 403; 401",
         how="Every spread of the site whose catch-up hour is in the range, manual and automatic, with its per-hour "
             "record for checking.",
-        screen="alarm/catch-up-spread.component.ts (History button: date range, click the hours to expand)",
+        screen="alarm/consumption-spike-spread.component.ts (History button: date range, click the hours to expand)",
     ),
     dict(
         feature="Sync & recovery", call="Sync status of every aisle / power source", method="GET",
@@ -176,7 +176,7 @@ CALLS = [
         how="Healthy = Synced / recovery Not needed / last sync time. Gap filled = Synced / Recovered / last recovered "
             "time. No data for 70 min or more = Syncing / Not received / last data time + attempts. The server asks the "
             "gateway for missing hours when a packet reveals a gap, up to 3 times (10 min apart).",
-        screen="alarm/sync-status.component.ts (site page -> Data sync)",
+        screen="alarm/sync-status.component.ts (site page -> Sync/Recovery Status)",
     ),
     dict(
         feature="Sync & recovery", call="Recovery requests (history)", method="GET", url="/api/recoveryHistory/",

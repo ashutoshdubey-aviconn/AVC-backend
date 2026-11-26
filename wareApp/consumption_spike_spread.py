@@ -1,4 +1,5 @@
-"""Spread a catch-up hour over the data gap before it (decided 2026-11-16, reworked 2026-11-20).
+"""Consumption spike spread (was catch_up_spread.py, renamed 2026-11-25): spread a catch-up hour over the
+data gap before it (decided 2026-11-16, reworked 2026-11-20).
 
 A gateway service (pymodbus / PostgreSQL / Celery) stops and nothing is saved for some hours; when it
 starts again the first reading is "new meter reading - last saved one", so the whole gap's energy
@@ -17,12 +18,12 @@ gap has real data, and the first hour after it is more than CATCH_UP_FACTOR x th
   aisle's daily average (DAILY_MATCH).
 * ``apply``: every gap hour and the catch-up hour get the share as real readings (no estimated
   mark); hourly and daily of every touched day are recalculated; that day's Consumption Spike alarm
-  is closed; a CatchUpSpread row records it with one line per hour (``hours_detail``) and the mode
-  (manual / automatic).
+  is closed; a CatchUpSpread row records it with one line per hour (``hours_detail``) and who
+  spread it. Spreading is always manual (from the site page / API).
 * ``undo`` (UNDO_DAYS after the spread): created hours removed, ERROR404 hours back to 0, the
   catch-up hour back to its original kWh, days recalculated.
-* ``auto_spread`` (Celery beat): clear cases only, 19:00-11:00 every day and all day on Sunday;
-  cases needing a manual spread are e-mailed to the software team once.
+* No automatic spreading: the night job (``auto_spread``, 20 Nov) was removed on 2026-11-25 because
+  the team lead declined it. Old rows with mode "automatic" stay readable and can still be undone.
 * Recovery replies leave spread hours and days alone (``spread_hours`` / ``spread_days``).
 
 See docs/consumption/CATCH_UP_SPREAD.md.
@@ -34,8 +35,6 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from statistics import median
 
-from django.conf import settings
-from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Sum
 
@@ -578,67 +577,3 @@ def spread_days(site_id, leg_id, first_day, last_day):
     start = datetime.combine(first_day, time.min)
     return {hour.date() for hour in spread_hours(site_id, leg_id, start, datetime.combine(last_day, time.max))
             if first_day <= hour.date() <= last_day}
-
-
-# ------------------------------------------------------------ automatic spreading
-def in_auto_window(now):
-    """19:00-11:00 every day (CATCH_UP_AUTO_FROM_HOUR / _UNTIL_HOUR) and all day on Sunday.
-
-    Origin: Ashu
-    """
-    start = getattr(settings, "CATCH_UP_AUTO_FROM_HOUR", 19)
-    until = getattr(settings, "CATCH_UP_AUTO_UNTIL_HOUR", 11)
-    return now.weekday() == 6 or now.hour >= start or now.hour < until
-
-
-def auto_spread(now=None, days_back=None):
-    """Spread the clear catch-ups of the last days; e-mail the doubtful ones to the software team once.
-
-    Origin: Ashu
-    """
-    from wareApp.mqtt.services import alarm_sites
-    from wareApp.mqtt.services.notifications import notify
-    from wareApp.sendmail import send_software_team_email
-
-    now = now or datetime.now()
-    if not in_auto_window(now):
-        return "catch-up auto spread: outside 19:00-11:00 (Sunday all day)"
-    days_back = getattr(settings, "CATCH_UP_AUTO_DAYS", 3) if days_back is None else days_back
-    days = [now.date() - timedelta(days=n) for n in range(days_back - 1, -1, -1)]
-    spread = doubtful = failed = 0
-    for site in Site.objects.filter(id__in=alarm_sites.monitored_site_ids()).order_by("id"):
-        new_doubts = []
-        for day in days:
-            try:
-                items = plan(site, day)
-            except Exception:  # one bad site must not stop the others
-                logger.exception("Catch-up auto spread: plan failed site=%s day=%s", site.id, day)
-                failed += 1
-                continue
-            for item, preview in items:
-                if item.warnings:
-                    key = f"catch-up-doubt:{site.id}:{item.aisle.attached_leg_id}:{item.at:%Y%m%d%H}"
-                    if cache.add(key, 1, 14 * 24 * 3600):
-                        new_doubts.append((item, preview))
-                    continue
-                try:
-                    _apply_one(site, item, None, CatchUpSpread.AUTOMATIC)
-                    spread += 1
-                except SpreadError as error:
-                    logger.warning("Catch-up auto spread skipped: site=%s %s", site.id, error)
-        if new_doubts:
-            doubtful += len(new_doubts)
-            details = [["Catch-up hours", str(len(new_doubts)), False]]
-            for item, preview in new_doubts:
-                details.append([
-                    f"{item.aisle.aisleGroupName} {item.at:%d %b %H:%M}",
-                    f"{item.kwh:.2f} kWh after {len(item.missing)} h gap from {item.missing[0]:%d %b %H:%M}"
-                    f" - {'; '.join(item.warnings)}",
-                    True,
-                ])
-            details.append(["Action", "Site page -> Spread catch-up -> pick the day, check and spread by hand", False])
-            notify(send_software_team_email, "Catch-up spread: manual spread required", site.id, details)
-    summary = f"catch-up auto spread: spread={spread} manual_required={doubtful} failed={failed}"
-    if spread or doubtful or failed:
-        logger.warning(summary)
-    return summary

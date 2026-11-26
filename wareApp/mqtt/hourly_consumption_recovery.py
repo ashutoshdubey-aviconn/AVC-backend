@@ -81,7 +81,7 @@ def handle_hourly_consumption_recovery_message(site, location_id, gateway_id, me
                 ),
             }
 
-        from wareApp.catch_up_spread import spread_hours
+        from wareApp.consumption_spike_spread import spread_hours
 
         spread = (
             spread_hours(site.id, aisle_group_id, min(s for s, _ in slots), max(s for s, _ in slots))

@@ -81,7 +81,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
 
 ### `POST /api/catchUpSpread/`
 
-- **Features:** D01, D14, F02, O02 | **Auth:** Token, Super_Admin | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/alarm/catch-up-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows
+- **Features:** D01, D14, F02, O02 | **Auth:** Token, Super_Admin | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/alarm/consumption-spike-spread.component.ts (preview, apply, undo, waiting, history); Spread... on Consumption Spike rows
 - **Request:** `{"site_id": 114, "day": "2026/11/21", "apply": false}`
 - **How it works:** Preview (apply false, changes nothing): the site's catch-up hours on that day - after a gateway service stopped, the first hour back carries the gap's energy. Gap = hours without a row and ERROR404 hours (stored as 0); real 0 kWh hours are never taken. Per catch-up: gap, empty_hours / no_data_hours, share per hour, normal hour, spread day vs the aisle's daily average, day totals before / after, manual_required + warnings (share > 3 x normal hour, or spread day outside 0.5-1.5 x the daily average). waiting[] = catch-ups not offered yet (aisle not synced, recovery running, next hour not in); not_spreadable[] = gap start unknown. apply true (ticked legs) spreads as real readings (manual), recalculates hourly and daily, closes the spike alarm and keeps a per-hour record. applied_spreads[]: mode manual (applied_by) / automatic (night job), can_undo and undo_until (5 days). {"undo": id} reverses a spread within 5 days. {"history": true, from, to} lists the site's spreads (max 92 days) with hours_detail (at, kind empty / no_data / catch_up, before, after). Super_Admin only (403 otherwise).
 
@@ -764,7 +764,7 @@ Responses: Captured on the test server (21 Nov 2026) as a Super Admin; lists cut
 
 ### `GET /api/syncStatus/`
 
-- **Features:** D33 | **Auth:** Token, Super_Admin | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/alarm/sync-status.component.ts (site page -> Data sync button)
+- **Features:** D33 | **Auth:** Token, Super_Admin | **Frontend:** Done - Aviconncorp-new-migrated-frontend/src/app/alarm/sync-status.component.ts (site page -> Sync/Recovery Status button)
 - **Request:** `{"site_id": 114}`
 - **How it works:** Per aisle (consumption) and power source (supply time / load runtime) of the site's gateways, three cases (no gap details): HEALTHY = sync "synced", recovery "not_needed", last_sync_at = last data message; GAP FILLED = sync "synced", recovery "recovered", last_recovered_at = when the missing data was recovered; NO DATA (70 min or more) = sync "syncing", recovery "not_received", last_sync_at = last data before the gap, attempts = how many times the server asked the gateway for this aisle's missing data (current gap; 0 = not asked yet; max_attempts = 3), last_requested_at = when it last asked (null when 0). recovery "received" only for the moment between the gateway's answer and its rows being applied. counts = rows per sync value and per recovery value. Mapped from the stored AisleSyncRecoveryStatus state: healthy, recovered, then late / missing / recovery_requested / failed = syncing. Read-only; Super_Admin only.
 
