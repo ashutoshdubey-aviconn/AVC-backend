@@ -1,4 +1,9 @@
-"""Baseline history and baseline/saving data."""
+"""Baseline history and baseline/saving data.
+
+Merged sites (2026-11-26): the aisles of a site are those shown under it
+(``AisleGroup.virtual_siteID``); each aisle's baselines and readings are read and
+written on its physical site (``AisleGroup.site``), where the live code uses them.
+"""
 
 from datetime import datetime, timedelta
 
@@ -10,6 +15,17 @@ from rest_framework.views import APIView
 from wareApp import baseline_setup
 from wareApp.models import AisleGroup, DailySiteReading, Site, SiteBaseline
 from wareApp.utility import entryExit, logger
+
+
+def _one_per_name(aisles):
+    """The first aisle of each name, sorted by name (what distinct("aisleGroupName") gave before).
+
+    Origin: Ashu
+    """
+    first = {}
+    for aisle in aisles:
+        first.setdefault(aisle.aisleGroupName, aisle)
+    return [first[name] for name in sorted(first)]
 
 
 class BaselineHistory(APIView):
@@ -29,27 +45,28 @@ class BaselineHistory(APIView):
         site_id = data.get("site_id", "")
         dataList = []
         dateList = []
-        all_leg_id = SiteBaseline.objects.distinct("leg_id").filter(
-            associated_site_id=site_id
-        )
-        logger.debug("%s", "hii")
-        for i in all_leg_id:
-            leg_id = i.leg_id
+        # (physical site, leg, name): aisles shown under this site, then baseline legs of this site
+        # that have no aisle at all (shown by leg id, as before).
+        series = [(a.site_id, str(a.attached_leg_id), a.aisleGroupName) for a in baseline_setup.shown_aisles(site_id)]
+        known = {str(leg) for leg in AisleGroup.objects.filter(site=site_id).values_list("attached_leg_id", flat=True)}
+        series += [
+            (int(site_id), leg, leg)
+            for leg in SiteBaseline.objects.filter(associated_site_id=site_id)
+            .values_list("leg_id", flat=True).distinct().order_by("leg_id")
+            if str(leg) not in known
+        ]
+        for data_site_id, leg_id, name in series:
             data = []
             for j in SiteBaseline.objects.filter(
-                associated_site_id=site_id, leg_id=leg_id
+                associated_site_id=data_site_id, leg_id=leg_id
             ).order_by("baseline_from"):
                 baseline_value = j.baseline_value
                 baseline_from = j.baseline_from
                 baseline_from = datetime.strftime(baseline_from, "%Y/%m/%d")
                 dateList.append(baseline_from)
                 data.append(round(baseline_value, 2))
-            aisle_name = AisleGroup.objects.filter(site=site_id, attached_leg_id=leg_id)
-            if aisle_name.exists():
-                name = aisle_name[0].aisleGroupName
-            else:
-                name = leg_id
-            dataList.append({"name": name, "data": data})
+            if data:
+                dataList.append({"name": name, "data": data})
         logger.debug("%s %s", "dataList", dataList)
         logger.debug("%s %s", "dateList", list(set(dateList)))
         return Response({"result": 1, "Data": dataList, "Dates": dateList})
@@ -74,16 +91,13 @@ class BaselineData(APIView):
         date = datetime.strptime(date, "%Y/%m/%d")
         DataList = []
         logger.debug("%s", "above all leg")
-        all_leg = AisleGroup.objects.distinct("aisleGroupName").filter(site_id=site_id)
+        all_leg = _one_per_name(baseline_setup.shown_aisles(site_id))
         logger.debug("%s %s", "all leg data :", all_leg)
         for i in all_leg:
             logger.debug("%s %s", "leg is", i)
-            aisle_info = AisleGroup.objects.filter(
-                site_id=int(site_id), aisleGroupName=i.aisleGroupName
-            )[0]
-            logger.debug("%s %s", "aisle info: ", aisle_info)
+            aisle_info = i
             current_consumption = DailySiteReading.objects.filter(
-                associated_Site=site_id, leg_id=i.attached_leg_id, reading_for=date
+                associated_Site=i.site_id, leg_id=i.attached_leg_id, reading_for=date
             )
             logger.debug("%s %s", "current consumption data: ", current_consumption)
             consumption = 0.0
@@ -121,12 +135,15 @@ class SavingBaselineData(APIView):
         baseline_value = data.get("baselineValue", "")
         date = data.get("date", "")
         date = datetime.strptime(date, "%Y/%m/%d")
-        site = Site.objects.get(id=site_id)
-        logger.debug("%s %s", "site instance", site)
-        aisle = AisleGroup.objects.filter(site_id=int(site_id), aisleGroupName=leg_id)[
-            0
-        ]
+        display_site_id = site_id
+        aisle = next((a for a in baseline_setup.shown_aisles(display_site_id) if a.aisleGroupName == leg_id), None)
+        if aisle is None:
+            return Response({"result": 0, "msg": "unknown aisle for this site"}, status=400)
         logger.debug("%s %s", "aisle group is:", aisle)
+        # Baselines and readings live on the aisle's physical site (merged sites).
+        site = aisle.site
+        site_id = site.id
+        logger.debug("%s %s", "site instance", site)
         baseline_data = SiteBaseline.objects.filter(
             associated_site_id=site_id, aisle_group=aisle
         )
@@ -166,22 +183,22 @@ class SavingBaselineData(APIView):
             logger.debug(
                 "%s %s", "daily table unit consumption updated", current_consumption
             )
-            aisle_group = (
-                AisleGroup.objects.distinct("aisleGroupName")
-                .filter(site_id=site_id)
-                .exclude(aisleGroupName=leg_id)
-            )
+            aisle_group = [
+                a for a in _one_per_name(baseline_setup.shown_aisles(display_site_id)) if a.aisleGroupName != leg_id
+            ]
             logger.debug("%s %s", "all aisle groups", aisle_group)
             for i in aisle_group:
                 b = SiteBaseline.objects.filter(
-                    associated_site_id=site, leg_id=i.id
-                ).order_by("-baseline_from")[0]
+                    associated_site_id=i.site_id, leg_id=i.id
+                ).order_by("-baseline_from").first()
+                if b is None:  # aisle without a baseline yet: nothing to carry over (crashed before)
+                    continue
                 if b.baseline_from != date.date():
                     previous_baseline_value = b.baseline_value
                     b.baseline_to = change_date
                     b.save()
                     new_entry = SiteBaseline.objects.create(
-                        associated_site_id=site,
+                        associated_site_id=i.site,
                         leg_id=i.id,
                         aisle_group=i,
                         baseline_value=previous_baseline_value,

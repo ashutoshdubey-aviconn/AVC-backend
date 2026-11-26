@@ -133,8 +133,8 @@ class BaselineSetupTests(SetupData):
         fans, el = {a.aisle.aisleGroupName: a for a in the_plan.aisles}.values()
         self.assertEqual((fans.hours, el.hours), (12, 24))  # NL aisle uses the new hours, EL stays 24 h
         body = the_plan.as_dict()
-        self.assertEqual(body["operation_hours"], {"current": {"hours": None, "start": None, "end": None},
-                                                   "new": hours})
+        self.assertEqual({k: body["operation_hours"][k] for k in ("current", "new")},
+                         {"current": {"hours": None, "start": None, "end": None}, "new": hours})
         self.site.refresh_from_db()
         self.assertIsNone(self.site.nl_operation_hours)  # preview changes nothing
         with mock.patch.object(baseline_setup, "_schedule_refresh"):
@@ -242,6 +242,53 @@ class BaselineSetupApiTests(SetupData):
         self.assertIn("sample_to", bad.data["error"])
 
 
+class MergedSiteTests(SetupData):
+    """Aisles of physical site 195 shown under display site 200 (virtual_siteID), as on main."""
+
+    def setUp(self):
+        super().setUp()
+        self.display = Site.objects.create(site_name="Highbay display", site_type=2, is_live=True)
+        AisleGroup.objects.filter(pk=self.fans.pk).update(virtual_siteID=self.display)
+        self.fans.refresh_from_db()
+
+    def test_display_site_plans_its_shown_aisles_with_data_from_the_physical_site(self):
+        the_plan = baseline_setup.plan(self.display, "2026/10/29", "2026/10/31", today=TODAY)
+        self.assertEqual([a.aisle.aisleGroupName for a in the_plan.aisles], ["MTS-FANS(G+3)"])
+        self.assertAlmostEqual(the_plan.aisles[0].average, (150.0 + 152.0 + 153.28) / 3)  # read on site 195
+        body = the_plan.as_dict()
+        self.assertEqual(body["aisles"][0]["data_site_id"], self.site.id)
+        self.assertTrue(any("data on site" in n for n in body["notes"]))
+        # The physical site's own page no longer lists the aisle shown elsewhere.
+        own = baseline_setup.plan(self.site, "2026/10/29", "2026/10/31", today=TODAY,
+                                  overrides={self.leg(self.el): 45.0})
+        self.assertEqual([a.aisle.aisleGroupName for a in own.aisles], ["MTS-EL"])
+
+    def test_apply_saves_baselines_and_backfill_on_the_physical_site(self):
+        with mock.patch.object(baseline_setup, "_schedule_refresh") as refresh, \
+                self.captureOnCommitCallbacks(execute=True):
+            baseline_setup.apply(self.display, baseline_setup.plan(self.display, "2026/10/29", "2026/10/31", today=TODAY))
+        self.assertEqual(refresh.call_args.args[0], self.site.id)  # refresh runs on the physical site
+        row = SiteBaseline.objects.get(leg_id=self.leg(self.fans))
+        self.assertEqual(row.associated_site_id_id, self.site.id)  # where the live code reads it
+        day = DailySiteReading.objects.get(leg_id=self.leg(self.fans), reading_for=date(2026, 11, 2))
+        self.assertAlmostEqual(day.daily_baseline_value, (150.0 + 152.0 + 153.28) / 3)
+        self.display.refresh_from_db()
+        self.assertIsNotNone(self.display.baseline_date)  # site settings on the display site
+
+    def test_operation_hours_go_to_the_physical_site_with_a_note(self):
+        AisleGroup.objects.create(site=self.site, aisleGroupName="MTS-GF", is_active=True)
+        hours = {"hours": 12, "start": "08:00", "end": "20:00"}
+        the_plan = baseline_setup.plan(self.display, "2026/10/29", "2026/10/31", today=TODAY, operation_hours=hours)
+        self.assertTrue(any("saved on site" in n and "MTS-GF" in n for n in the_plan.notes))
+        with mock.patch.object(baseline_setup, "_schedule_refresh"):
+            baseline_setup.apply(self.display, the_plan)
+        self.site.refresh_from_db()
+        self.display.refresh_from_db()
+        self.assertEqual((self.site.nl_operation_hours, self.display.nl_operation_hours), (12, None))
+        hour = HourlySiteReading.objects.get(leg_id=self.leg(self.fans), reading_from=datetime(2026, 11, 2, 9))
+        self.assertAlmostEqual(hour.hourly_baseline_value, (150.0 + 152.0 + 153.28) / 3 / 12)
+
+
 class SaveBaselineFirstTimeTests(TestCase):
     def test_first_baseline_of_an_aisle_no_longer_crashes(self):
         site = Site.objects.create(site_name="First baseline", site_type=2)
@@ -260,3 +307,40 @@ class SaveBaselineFirstTimeTests(TestCase):
         row = SiteBaseline.objects.get()
         self.assertEqual((row.leg_id, row.baseline_value), (str(aisle.attached_leg_id), 25.0))
         self.assertEqual(DailySiteReading.objects.get().daily_baseline_value, 25.0)
+
+
+class ManualBaselineMergedSiteTests(TestCase):
+    """The old Baseline page (saveBaseline / fetchBaseline / baselineHistory) on a display site."""
+
+    def setUp(self):
+        self.physical = Site.objects.create(site_name="Vizag inventory", site_type=2)
+        self.display = Site.objects.create(site_name="Vizag highbay", site_type=2)
+        self.own = AisleGroup.objects.create(site=self.physical, aisleGroupName="MTS-GF")
+        self.shown = AisleGroup.objects.create(site=self.physical, aisleGroupName="HB-LDB1", virtual_siteID=self.display)
+        for aisle in (self.own, self.shown):
+            aisle.refresh_from_db()
+            DailySiteReading.objects.create(
+                associated_Site=self.physical, aisle_group=aisle, leg_id=aisle.attached_leg_id,
+                unit_consumption=10.0, reading_for=date(2026, 11, 1),
+            )
+        self.client = APIClient()
+        self.client.force_authenticate(User.objects.create(username="admin3", UserType=1))
+
+    def test_display_site_page_reads_and_writes_on_the_physical_site(self):
+        fetched = self.client.post("/api/fetchBaseline/", {"site_id": self.display.id, "date": "2026/11/01"}, format="json")
+        self.assertEqual([(r["aisle_name"], r["current_consumption"]) for r in fetched.data["data"]], [("HB-LDB1", 10.0)])
+        saved = self.client.post("/api/saveBaseline/", {
+            "siteId": self.display.id, "legId": "HB-LDB1", "baselineValue": 30.0, "date": "2026/11/01",
+        }, format="json")
+        self.assertEqual(saved.data["result"], 1)
+        row = SiteBaseline.objects.get(leg_id=str(self.shown.attached_leg_id))
+        self.assertEqual(row.associated_site_id_id, self.physical.id)
+        self.assertEqual(DailySiteReading.objects.get(aisle_group=self.shown).daily_baseline_value, 30.0)
+        history = self.client.post("/api/baselineHistory/", {"site_id": self.display.id}, format="json")
+        self.assertEqual(history.data["Data"], [{"name": "HB-LDB1", "data": [30.0]}])
+        own_page = self.client.post("/api/baselineHistory/", {"site_id": self.physical.id}, format="json")
+        self.assertEqual(own_page.data["Data"], [])  # HB-LDB1 shows under the display site only
+        bad = self.client.post("/api/saveBaseline/", {
+            "siteId": self.display.id, "legId": "MTS-GF", "baselineValue": 5.0, "date": "2026/11/01",
+        }, format="json")
+        self.assertEqual(bad.status_code, 400)

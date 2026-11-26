@@ -121,6 +121,19 @@ the new start date; days before that keep their old baseline and saving.
 }
 ```
 
+**Merged sites (added 2026-11-26).** A site's aisles are those the customer sees under it
+(`AisleGroup.virtual_siteID`), e.g. HB-LDB1 and HB-LDB2&3 of site 195 (Yusen Inventory-Saving
+Vizag) shown under site 200 (Yusen Highbay-Saving Vizag). Before, site 200 had "no aisle groups"
+because only aisles whose physical site was 200 were taken. Now the preview of 200 lists them,
+with "data on site 195" per aisle and a note; their sample readings are read, and their
+baselines, backfill and refresh task written, on the physical site 195, where the live code reads
+baselines (by physical site and leg). Live / baseline date / site manager are set on the display
+site. Operation hours go to the physical site (NL hours are read from there) and the preview notes
+which other NL aisles of that site they also change. Site 195's own page no longer lists the
+aisles shown under 200. The old Baseline page APIs (`saveBaseline/`, `fetchBaseline/`,
+`baselineHistory/`) follow the same rule; `saveBaseline/` now answers 400 for an aisle not shown
+under the site and skips aisles without a baseline when carrying values over (it crashed).
+
 **Site operation hours (added 2026-11-26).** `operation_hours` is optional and sets the site's
 NL operation hours (`Site.nl_operation_hours`, `nl_operation_start_time`, `nl_operation_end_time`)
 from the frontend; before, only Django admin could set them. `hours` is a whole number 1-24;

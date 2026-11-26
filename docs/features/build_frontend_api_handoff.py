@@ -208,7 +208,8 @@ CALLS = [
                                                             "hours; start/end together, span = hours"),
                         ("apply", "boolean", "no", "false (default) = preview")],
         response_fields=[("plan.aisles[]", "list", "leg_id, aisle_name, is_active, days {day: kWh}, average, override, "
-                                                   "baseline, hours, hourly_baseline, warnings[]"),
+                                                   "baseline, hours, hourly_baseline, data_site_id, data_site_name (merged sites), warnings[]"),
+                         ("plan.notes[]", "list", "Shown before apply: data on another site, hours that also change other aisles"),
                          ("plan.operation_hours", "object", "{current, new}: the site's hours now and the ones sent"),
                          ("plan.site_total", "number", "Sum of the baselines (kWh / day)"),
                          ("plan.effective_from", "string", "Applies from; send it back on apply"),

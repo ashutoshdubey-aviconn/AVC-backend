@@ -20,6 +20,11 @@ Site.is_live / baseline_date, fill in the site manager). One API call
    later by a Celery task, because workers may still hold the old baseline in
    their cache (site_cache, CONFIG_CACHE_TTL).
 
+Merged sites (added 2026-11-26): the aisles are those the customer sees under the
+site (``AisleGroup.virtual_siteID``), while each aisle's readings, baselines,
+backfill and NL hours stay on its physical site (``AisleGroup.site``), where the
+live code reads them (e.g. HB-LDB1 of site 195 shown under site 200).
+
 Days before ``effective_from`` are not touched; no alarm or e-mail is raised
 for backfilled days. Operation hours are a site setting, not dated: from the
 apply on, live hours of NL aisles use them; hours before ``effective_from``
@@ -31,15 +36,17 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
 from django.db import transaction
+from django.db.models import Q
 
 from wareApp.models import (
     AisleGroup,
     AlarmNotifications,
     DailySiteReading,
     HourlySiteReading,
+    Site,
     SiteBaseline,
 )
-from wareApp.mqtt.services.baseline import effective_hours
+from wareApp.mqtt.services.baseline import effective_hours, is_emergency_supply
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +172,8 @@ class AislePlan:
             "baseline": None if self.value is None else round(self.value, 2),
             "hours": self.hours,
             "hourly_baseline": None if self.value is None or not self.hours else round(self.value / self.hours, 3),
+            "data_site_id": self.aisle.site_id,
+            "data_site_name": getattr(self.aisle.site, "site_name", ""),
             "warnings": self.warnings,
         }
 
@@ -183,6 +192,22 @@ class Plan:
     aisles: list
     errors: list = field(default_factory=list)
     operation_hours: dict = None  # new NL operation hours (parse_operation_hours), None = keep the site's
+    notes: list = field(default_factory=list)  # shown, never blocking (e.g. hours also change other aisles)
+
+    def data_sites(self):
+        """Physical sites of the planned aisles (where readings, baselines and NL hours live), by id.
+
+        Origin: Ashu
+        """
+        return {item.aisle.site_id: item.aisle.site for item in self.aisles}
+
+    def hours_site(self):
+        """The site whose NL hours apply: the only physical site, else the site itself.
+
+        Origin: Ashu
+        """
+        sites = self.data_sites()
+        return next(iter(sites.values())) if len(sites) == 1 else self.site
 
     def as_dict(self):
         """The site plan as JSON for the baseline setup API.
@@ -198,10 +223,13 @@ class Plan:
             "aisles": [aisle.as_dict() for aisle in self.aisles],
             "site_total": round(sum(a.value for a in self.aisles if a.value is not None), 2),
             "operation_hours": {
-                "current": _hours_dict(self.site.nl_operation_hours, self.site.nl_operation_start_time,
-                                       self.site.nl_operation_end_time),
+                "current": _hours_dict(self.hours_site().nl_operation_hours, self.hours_site().nl_operation_start_time,
+                                       self.hours_site().nl_operation_end_time),
                 "new": None if self.operation_hours is None else _hours_dict(**self.operation_hours),
+                "site_ids": sorted(self.data_sites()),
             },
+            "data_sites": [{"site_id": sid, "site_name": s.site_name} for sid, s in sorted(self.data_sites().items())],
+            "notes": self.notes,
             "errors": self.errors,
         }
 
@@ -227,9 +255,8 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
         raise BaselineSetupError("effective_from cannot be in the future")
     overrides = {str(k): float(v) for k, v in (overrides or {}).items()}
     new_hours = parse_operation_hours(operation_hours)
-    nl_hours = new_hours["hours"] if new_hours else site.nl_operation_hours
 
-    aisles = list(AisleGroup.objects.filter(site=site).order_by("id"))
+    aisles = shown_aisles(site)
     if legs:
         wanted = {str(leg) for leg in legs}
         unknown = wanted - {str(a.attached_leg_id) for a in aisles}
@@ -244,15 +271,17 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
 
     sample_days = [sample_from + timedelta(days=n) for n in range((sample_to - sample_from).days + 1)]
     legs_of = {str(a.attached_leg_id): a for a in aisles}
+    # Readings live on each aisle's physical site: one filter per (site, its legs).
+    by_site = _legs_by_site(aisles)
     daily = {
         (str(leg), day): kwh
         for leg, day, kwh in DailySiteReading.objects.filter(
-            associated_Site=site, leg_id__in=legs_of, reading_for__gte=sample_from, reading_for__lte=sample_to,
+            _on_sites(by_site, "associated_Site_id"), reading_for__gte=sample_from, reading_for__lte=sample_to,
         ).values_list("leg_id", "reading_for", "unit_consumption")
     }
     hours = {}
     for leg, at in HourlySiteReading.objects.filter(
-        associated_Site=site, leg_id__in=legs_of,
+        _on_sites(by_site, "associated_Site_id"),
         reading_from__gte=datetime.combine(sample_from, time.min),
         reading_from__lt=datetime.combine(sample_to + timedelta(days=1), time.min),
     ).values_list("leg_id", "reading_from"):
@@ -269,7 +298,7 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
     later = {
         str(leg): baseline_from
         for leg, baseline_from in SiteBaseline.objects.filter(
-            associated_site_id=site, leg_id__in=legs_of, baseline_from__gt=effective_from,
+            _on_sites(by_site, "associated_site_id_id"), baseline_from__gt=effective_from,
         ).values_list("leg_id", "baseline_from")
     }
 
@@ -277,10 +306,11 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
     for leg, aisle in legs_of.items():
         item = AislePlan(aisle, override=overrides.get(leg))
         previous = (
-            SiteBaseline.objects.filter(associated_site_id=site, leg_id=leg)
+            SiteBaseline.objects.filter(associated_site_id=aisle.site_id, leg_id=leg)
             .order_by("-baseline_from", "-id").values_list("working_hours", flat=True).first()
         )
         item.working_hours = previous or 24
+        nl_hours = new_hours["hours"] if new_hours else aisle.site.nl_operation_hours
         item.hours = effective_hours(_Hours(nl_hours), aisle, item.working_hours) or 24
         used = []
         for day in sample_days:
@@ -306,7 +336,70 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
                 "choose an effective_from on or after it"
             )
         result.aisles.append(item)
+    result.notes.extend(_notes(result))
     return result
+
+
+def shown_aisles(site):
+    """Aisles the customer sees under ``site`` (display site; an aisle without one shows under its
+    physical site), physical site loaded.
+
+    Origin: Ashu
+    """
+    return list(
+        AisleGroup.objects.filter(Q(virtual_siteID=site) | Q(virtual_siteID__isnull=True, site=site))
+        .select_related("site").order_by("id")
+    )
+
+
+def _legs_by_site(aisles):
+    """``{physical site id: [leg ids]}`` of ``aisles``.
+
+    Origin: Ashu
+    """
+    out = {}
+    for aisle in aisles:
+        out.setdefault(aisle.site_id, []).append(str(aisle.attached_leg_id))
+    return out
+
+
+def _on_sites(by_site, site_field):
+    """One Q matching each physical site with only its own legs.
+
+    Origin: Ashu
+    """
+    query = Q(pk__in=[])
+    for site_id, legs in by_site.items():
+        query |= Q(**{site_field: site_id, "leg_id__in": legs})
+    return query
+
+
+def _notes(the_plan):
+    """Information for the person before Set baseline: aisles whose data is on another site, and
+    NL hours that also change aisles outside this plan.
+
+    Origin: Ashu
+    """
+    notes = []
+    for site_id, data_site in sorted(the_plan.data_sites().items()):
+        if site_id == the_plan.site.id:
+            continue
+        names = [i.aisle.aisleGroupName for i in the_plan.aisles if i.aisle.site_id == site_id]
+        notes.append(f"{', '.join(names)}: shown under this site, data on site {site_id} ({data_site.site_name}); "
+                     f"baselines are saved there")
+    if the_plan.operation_hours:
+        planned = {i.aisle.id for i in the_plan.aisles}
+        for site_id, data_site in sorted(the_plan.data_sites().items()):
+            others = [a.aisleGroupName for a in AisleGroup.objects.filter(site_id=site_id, is_active=True)
+                      .exclude(id__in=planned).order_by("id") if not is_emergency_supply(a.aisleGroupName)]
+            also = f"; they also change the hourly baseline of its other NL aisles: {', '.join(others)}" if others else ""
+            if site_id != the_plan.site.id:
+                notes.append(f"Operation hours are saved on site {site_id} ({data_site.site_name}), where these "
+                             f"aisles' data is{also}")
+            elif others:
+                notes.append(f"Operation hours also change the hourly baseline of this site's other NL aisles: "
+                             f"{', '.join(others)}")
+    return notes
 
 
 @dataclass
@@ -427,7 +520,7 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
         for item in the_plan.aisles:
             aisle = item.aisle
             baselines[str(aisle.attached_leg_id)] = _set_baseline(
-                site, aisle, item.value, item.working_hours, the_plan.effective_from
+                aisle.site, aisle, item.value, item.working_hours, the_plan.effective_from
             )
             if not aisle.is_active:
                 aisle.is_active = True
@@ -439,16 +532,25 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
         for key, attr in (("name", "site_manager"), ("contact", "site_manager_contact"), ("email", "site_manager_email")):
             if manager.get(key):
                 setattr(site, attr, str(manager[key]).strip())
-        if the_plan.operation_hours:
-            # Before backfill: the hourly rows from effective_from use the new hours (effective_hours).
-            site.nl_operation_hours = the_plan.operation_hours["hours"]
-            site.nl_operation_start_time = the_plan.operation_hours["start"]
-            site.nl_operation_end_time = the_plan.operation_hours["end"]
         site.save()
-        legs = [str(item.aisle.attached_leg_id) for item in the_plan.aisles]
-        changed = backfill(site, the_plan.effective_from, legs)
-        if schedule_refresh:
-            transaction.on_commit(lambda: _schedule_refresh(site.id, the_plan.effective_from, legs))
+        data_sites = the_plan.data_sites()
+        if the_plan.operation_hours:
+            # NL hours are read from the physical site; set before backfill so the hourly rows from
+            # effective_from use them (effective_hours).
+            for data_site in data_sites.values():
+                for target in ((data_site, site) if data_site.id == site.id else (data_site,)):
+                    target.nl_operation_hours = the_plan.operation_hours["hours"]
+                    target.nl_operation_start_time = the_plan.operation_hours["start"]
+                    target.nl_operation_end_time = the_plan.operation_hours["end"]
+                data_site.save(update_fields=["nl_operation_hours", "nl_operation_start_time", "nl_operation_end_time"])
+        changed = {"daily": 0, "hourly": 0}
+        for site_id, legs in _legs_by_site([item.aisle for item in the_plan.aisles]).items():
+            data_site = site if site_id == site.id else Site.objects.get(pk=site_id)
+            done = backfill(data_site, the_plan.effective_from, legs)
+            changed = {key: changed[key] + done[key] for key in changed}
+            if schedule_refresh:
+                transaction.on_commit(
+                    lambda site_id=site_id, legs=legs: _schedule_refresh(site_id, the_plan.effective_from, legs))
     logger.warning(
         "Baseline setup applied: site=%s user=%s effective_from=%s sample=%s..%s values=%s backfill=%s "
         "operation_hours=%s",
@@ -461,7 +563,8 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
         "is_live": site.is_live, "live_date": site.live_date, "baseline_date": site.baseline_date,
         "site_manager": site.site_manager, "site_manager_contact": site.site_manager_contact,
         "site_manager_email": site.site_manager_email,
-        "operation_hours": _hours_dict(site.nl_operation_hours, site.nl_operation_start_time, site.nl_operation_end_time),
+        "operation_hours": _hours_dict(the_plan.hours_site().nl_operation_hours, the_plan.hours_site().nl_operation_start_time,
+                                       the_plan.hours_site().nl_operation_end_time),
     }}
 
 

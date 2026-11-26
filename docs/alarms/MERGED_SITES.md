@@ -47,7 +47,9 @@ because:
    merged one gets `10000 + its HomeGatewayId id` (logged as a warning), and
    the alarm feed resolves it back to the gateway name.
 6. **Settings.** Thresholds, baselines and NL hours still come from the
-   physical site (where the data is). An alarm is **Off** when its
+   physical site (where the data is). The baseline pages (automatic and manual,
+   since 2026-11-26) list the aisles shown under a site and save their baselines
+   and NL hours on the physical site (docs/consumption/BASELINE_SETUP.md). An alarm is **Off** when its
    AlarmSetting is Off on the physical site *or* on the display site.
    Recipients are the display site's (it is the site the alarm is e-mailed for).
 7. **Moving.** If an aisle's display site changes, a gateway or meter alarm
