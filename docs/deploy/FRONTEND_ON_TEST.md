@@ -50,3 +50,14 @@ The replaced build was from 24 Aug 2026 and called `http://43.204.53.81:8000/api
 - Log in at http://43.204.53.81/ (plain HTTP: the certificate is for
   asem.aviconncorp.com). The session is per address, separate from main's.
 - `GET /api/tokens/` answers 404 on test and main alike (old frontend call, harmless).
+
+## Browser cache (since 2026-11-26)
+
+nginx on test sends `Cache-Control: no-cache, must-revalidate` for `index.html`
+(`location = /index.html` in the port-80 block of
+`/etc/nginx/sites-available/warehouse`), so after a deploy every browser loads
+the new `main-*.js`. Before, a browser with the old `index.html` cached asked
+for a `main-*.js` the deploy had removed and showed a blank page until
+Ctrl+Shift+R. Hashed JS / CSS files can still be cached (their names change
+with every build). Backup of the config before the change:
+`~/django_project/backups/deploy/nginx-warehouse-before-20261126T103905Z`.
