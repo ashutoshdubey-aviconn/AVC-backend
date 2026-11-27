@@ -102,8 +102,9 @@ class DailySiteReading(CleanReadingMixin, models.Model):
     """
     baseline_field = "daily_baseline_value"
 
+    # Site lookups use idx_daily_site_date below; the single-column index is gone (2026-11-27).
     associated_Site = models.ForeignKey(
-        Site, on_delete=models.CASCADE, null=True, blank=True
+        Site, on_delete=models.CASCADE, null=True, blank=True, db_index=False
     )
     aisle_group = models.ForeignKey(
         AisleGroup, on_delete=models.CASCADE, null=True, blank=True
@@ -120,7 +121,20 @@ class DailySiteReading(CleanReadingMixin, models.Model):
             models.Index(
                 fields=["associated_Site", "leg_id", "reading_for"],
                 name="idx_daily_site_leg_date",
-            )
+            ),
+            # Saving / consumption totals of sites or aisles over a period (customer and site
+            # dashboards) are read from these indexes alone, without the table (2026-11-27,
+            # migration 0120).
+            models.Index(
+                fields=["associated_Site", "reading_for"],
+                name="idx_daily_site_date",
+                include=["leg_id", "unit_consumption", "energy_saved", "daily_baseline_value", "is_visible"],
+            ),
+            models.Index(
+                fields=["leg_id", "reading_for"],
+                name="idx_daily_leg_date",
+                include=["unit_consumption", "energy_saved", "daily_baseline_value", "is_visible"],
+            ),
         ]
 
     def __str__(self):

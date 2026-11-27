@@ -1,5 +1,6 @@
 """Live load (LoadData) and its roll-ups, meter sources, power factor."""
 
+from django.contrib.postgres.indexes import BrinIndex
 from django.db import models
 from .setup import AisleGroup, Site
 
@@ -126,6 +127,9 @@ class RawLoadData(models.Model):
     class Meta:
         indexes = [
             models.Index(fields=["site", "created"], name="idx_rawload_site_created"),
+            # Time-only filters (backups, monitoring, checks): rows arrive in time order,
+            # so a BRIN index of a few hundred kB serves them (2026-11-27, migration 0119).
+            BrinIndex(fields=["created"], name="brin_rawload_created", pages_per_range=32),
         ]
 
     def __str__(self):
@@ -166,6 +170,7 @@ class HourlyLoadData(models.Model):
                 fields=["site", "aisle_group", "created"],
                 name="idx_hourlyload_rollup",
             ),
+            BrinIndex(fields=["created"], name="brin_hourlyload_created", pages_per_range=32),
         ]
 
     def __str__(self):
@@ -220,14 +225,26 @@ class MainsDgLoadData(models.Model):
 
     Origin: Ashu (changed from main)
     """
-    site = models.ForeignKey(Site, on_delete=models.CASCADE, null=True, blank=True, db_constraint=False)
+    # Indexed by (site, created) and (aisle_group, created) instead of the single columns
+    # (2026-11-27, migration 0119): the load page's "one aisle, one day" read every row of
+    # the aisle (16.9 s on test for 890 rows).
+    site = models.ForeignKey(
+        Site, on_delete=models.CASCADE, null=True, blank=True, db_constraint=False, db_index=False
+    )
     aisle_group = models.ForeignKey(
-        AisleGroup, on_delete=models.CASCADE, null=True, blank=True, db_constraint=False
+        AisleGroup, on_delete=models.CASCADE, null=True, blank=True, db_constraint=False, db_index=False
     )
     load_data = models.FloatField(blank=True, null=True)
     epoch_time = models.CharField(max_length=200, blank=True, null=True)
     created = models.DateTimeField(blank=True, null=True)
     updated_on = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["site", "created"], name="idx_mainsdg_site_created"),
+            models.Index(fields=["aisle_group", "created"], name="idx_mainsdg_aisle_created"),
+            BrinIndex(fields=["created"], name="brin_mainsdg_created", pages_per_range=32),
+        ]
 
     def __str__(self):
         """Text for this row in admin and logs: str(self.load_data).

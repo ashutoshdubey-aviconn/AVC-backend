@@ -50,6 +50,9 @@ time → `idx_rawload_site_created` (0.14 ms); hourly readings by site →
 
 ## Not done (for later)
 
+Follow-up on 27 Nov (logging, autovacuum, time limits, `__date` filters, MainsDg / BRIN /
+daily indexes; partitioning assessed and not needed yet): [DB_TUNING_2026-11-27.md](DB_TUNING_2026-11-27.md).
+
 - **C, batching part:** writing RawLoadData in batches (a buffer across
   Celery tasks, like the consumption batcher). Left out: after dropping the
   FK checks an insert is ~0.08 ms, and test writes ~1.6 rows/s.

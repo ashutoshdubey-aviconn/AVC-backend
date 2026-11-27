@@ -19,3 +19,8 @@ class WareappConfig(AppConfig):
         """
         from wareApp.mqtt.services import alarm_policy  # noqa: F401
         from wareApp.mqtt.services import site_cache  # noqa: F401
+
+        # `x__date=day` as a time range, so the index on x is used (2026-11-27).
+        from wareApp import db_lookups
+
+        db_lookups.register()

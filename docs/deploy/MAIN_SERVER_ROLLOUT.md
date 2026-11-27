@@ -65,6 +65,12 @@ To do (like `test_server_migrate.sh` did for test), **checked against main's sch
    | `0091`, `0092` | `alarmnotifications`, new table | small |
 
 3. `0097` (UserType default) and `0098` (alarm-type choice) change no table; run normally.
+   Database tuning of 27 Nov ([DB_TUNING_2026-11-27.md](../operations/DB_TUNING_2026-11-27.md)):
+   `0118` / `0121` (per-table autovacuum, settings only) run normally; `0119` (MainsDg
+   composites + BRIN, CONCURRENTLY, ~5 min on test's 63 M MainsDg rows, ~1.8 GB more index; check
+   disk first) and `0120` (daily covering indexes) run normally too, they build concurrently
+   themselves and drop a single-column index only where the new one exists. Server settings:
+   `deploy/postgres/tuning.sql` (reload only; back up `postgresql.auto.conf` first).
 4. Write and dry-run the script against a **copy of main's schema** (`pg_dump --schema-only`
    restored on test or locally) before the window.
 
@@ -74,7 +80,8 @@ To do (like `test_server_migrate.sh` did for test), **checked against main's sch
 2. Run the migration script (step 3).
 3. Install `deploy/systemd/*` units and `recovery-status-sweep.timer`, `deploy/logrotate/*`.
    Also the start-up-order drop-in for gunicorn, celerybeat and fetch-fuel-data
-   (`deploy/systemd/dropins/10-wait-for-broker-db.conf`; check main's PostgreSQL unit name).
+   (`deploy/systemd/dropins/10-wait-for-broker-db.conf`; check main's PostgreSQL unit name),
+   and for gunicorn only `deploy/systemd/dropins/20-db-statement-timeout.conf` (55 s per query).
 4. Start: processing workers → `mqtt-notifications` → `celerybeat` → `gunicorn` →
    `fetch-fuel-data` → listeners (a listener stop takes ~60 s).
 5. Do not start `root-mqtt-queue1/2` again (disable them).

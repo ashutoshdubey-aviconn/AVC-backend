@@ -145,10 +145,18 @@ if env in {"Local", "PROD"}:
     # second of commits (no corruption); missed hours are re-requested by the
     # recovery mechanism. The web app keeps the default (on).
     DB_SYNCHRONOUS_COMMIT = config("DB_SYNCHRONOUS_COMMIT", default="")
+    # Set only for gunicorn (deploy/systemd/dropins/20-db-statement-timeout.conf), not in .env
+    # (2026-11-27): a web request's query is stopped after this time (e.g. 55s, just under
+    # gunicorn's 60 s worker timeout) instead of running on after the request was given up.
+    # Celery tasks, management commands and migrations have no limit.
+    DB_STATEMENT_TIMEOUT = config("DB_STATEMENT_TIMEOUT", default="")
+    _pg_options = []
     if DB_SYNCHRONOUS_COMMIT:
-        DATABASES["default"]["OPTIONS"] = {
-            "options": f"-c synchronous_commit={DB_SYNCHRONOUS_COMMIT}"
-        }
+        _pg_options.append(f"-c synchronous_commit={DB_SYNCHRONOUS_COMMIT}")
+    if DB_STATEMENT_TIMEOUT:
+        _pg_options.append(f"-c statement_timeout={DB_STATEMENT_TIMEOUT}")
+    if _pg_options:
+        DATABASES["default"]["OPTIONS"] = {"options": " ".join(_pg_options)}
     # Main-server database, read by scripts/dg_fuel/roadcast_monthly_refuel_report.py on the
     # test server. Only configured when its password is in the environment.
     MAIN_DB_PASSWORD = config("MAIN_DB_PASSWORD", default="")

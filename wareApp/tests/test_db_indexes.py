@@ -82,3 +82,87 @@ class TelemetryForeignKeyTests(TestCase):
         self.assertFalse(RawLoadData.objects.exists())  # CASCADE, done by Django
         fuel.refresh_from_db()
         self.assertIsNone(fuel.aisle_group_id)  # SET_NULL, done by Django
+
+
+class AutovacuumSettingsTests(TestCase):
+    """Big telemetry tables are vacuumed after 1 % new rows, not 20 % (migration 0118)."""
+
+    def options(self, table):
+        with connection.cursor() as cursor:
+            cursor.execute("select reloptions from pg_class where relname = %s", [table])
+            return set(cursor.fetchone()[0] or [])
+
+    def test_append_only_tables_vacuum_after_one_percent_inserts(self):
+        for table in ("wareApp_rawloaddata", "wareApp_mainsdgloaddata", "wareApp_hourlyloaddata",
+                      "wareApp_dgfuelconsumptiondata", "wareApp_hourlysitereading"):
+            with self.subTest(table=table):
+                self.assertTrue({"autovacuum_vacuum_insert_scale_factor=0.01",
+                                 "autovacuum_vacuum_insert_threshold=10000"} <= self.options(table))
+
+    def test_hourly_readings_cleaned_after_one_percent_dead_rows(self):
+        self.assertIn("autovacuum_vacuum_scale_factor=0.01", self.options("wareApp_hourlysitereading"))
+        # Migration 0121: the daily table too (its rows are updated all day).
+        self.assertTrue({"autovacuum_vacuum_scale_factor=0.01", "autovacuum_vacuum_insert_scale_factor=0.01"}
+                        <= self.options("wareApp_dailysitereading"))
+        self.assertNotIn("autovacuum_vacuum_scale_factor=0.01", self.options("wareApp_rawloaddata"))
+
+
+class LoadTimeIndexTests(TestCase):
+    """Migration 0119: MainsDgLoadData by (site, created) and (aisle, created); BRIN on created."""
+
+    def test_mainsdg_indexed_by_site_and_aisle_with_time(self):
+        found = {tuple(i["columns"]) for i in indexes("wareApp_mainsdgloaddata").values() if i["index"]}
+        self.assertIn(("site_id", "created"), found)
+        self.assertIn(("aisle_group_id", "created"), found)
+        self.assertNotIn(("site_id",), found)
+        self.assertNotIn(("aisle_group_id",), found)
+
+    def test_brin_on_created(self):
+        for table, name in (("wareApp_rawloaddata", "brin_rawload_created"),
+                            ("wareApp_hourlyloaddata", "brin_hourlyload_created"),
+                            ("wareApp_mainsdgloaddata", "brin_mainsdg_created")):
+            with self.subTest(table=table):
+                index = indexes(table).get(name)
+                self.assertIsNotNone(index)
+                self.assertEqual(index["type"], "brin")
+                self.assertEqual(index["columns"], ["created"])
+
+    def test_aisle_day_uses_the_new_index(self):
+        from wareApp.models import MainsDgLoadData
+        site = Site.objects.create(site_name="Mains site", site_type=2)
+        aisle = AisleGroup.objects.create(site=site, aisleGroupName="DG")
+        MainsDgLoadData.objects.create(site=site, aisle_group=aisle, load_data=1.0, created=datetime(2026, 11, 26, 10))
+        queryset = MainsDgLoadData.objects.filter(site=site, aisle_group=aisle, created__date=datetime(2026, 11, 26).date())
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_seqscan = off")
+            plan = queryset.explain()
+        self.assertIn("idx_mainsdg_aisle_created", plan)
+        self.assertEqual(queryset.count(), 1)
+
+
+class DailyCoveringIndexTests(TestCase):
+    """Migration 0120: daily totals by site or leg and period come from an index alone."""
+
+    def test_site_and_leg_period_indexes(self):
+        found = {tuple(i["columns"][:2]) for i in indexes("wareApp_dailysitereading").values() if i["index"]}
+        self.assertIn(("associated_Site_id", "reading_for"), found)
+        self.assertIn(("leg_id", "reading_for"), found)
+        self.assertNotIn(("associated_Site_id",), {tuple(i["columns"]) for i in indexes("wareApp_dailysitereading").values()
+                                                   if i["index"]})
+        # The foreign key itself stays (business table).
+        self.assertTrue([n for n, i in indexes("wareApp_dailysitereading").items()
+                         if i["foreign_key"] and i["columns"] == ["associated_Site_id"]])
+
+    def test_site_period_sum_is_index_only(self):
+        from django.db.models import Sum
+        from wareApp.models import DailySiteReading
+        site = Site.objects.create(site_name="Daily site", site_type=2)
+        DailySiteReading.objects.create(associated_Site=site, leg_id="1", unit_consumption=5, energy_saved=2,
+                                        reading_for=datetime(2026, 11, 26).date(), is_visible=True)
+        queryset = DailySiteReading.objects.filter(associated_Site=site, reading_for__range=("2026-11-01", "2026-11-30"))
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_seqscan = off")
+            cursor.execute("SET LOCAL enable_bitmapscan = off")
+            plan = queryset.values("reading_for").annotate(s=Sum("energy_saved")).explain()
+        self.assertIn("Index Only Scan using idx_daily_site_date", plan)
+        self.assertEqual(queryset.aggregate(s=Sum("energy_saved"))["s"], 2)
