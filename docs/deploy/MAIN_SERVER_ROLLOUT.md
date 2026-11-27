@@ -82,6 +82,8 @@ To do (like `test_server_migrate.sh` did for test), **checked against main's sch
    Also the start-up-order drop-in for gunicorn, celerybeat and fetch-fuel-data
    (`deploy/systemd/dropins/10-wait-for-broker-db.conf`; check main's PostgreSQL unit name),
    and for gunicorn only `deploy/systemd/dropins/20-db-statement-timeout.conf` (55 s per query).
+   LoadData is written in batches by default (`MQTT_LOAD_DATA_BATCH_SECONDS=10`, 27 Nov): the
+   queue-2 listener, the queue-2 processing worker and celerybeat must run the same code.
 4. Start: processing workers → `mqtt-notifications` → `celerybeat` → `gunicorn` →
    `fetch-fuel-data` → listeners (a listener stop takes ~60 s).
 5. Do not start `root-mqtt-queue1/2` again (disable them).

@@ -363,6 +363,18 @@ def flush_consumption_batch():
 
 @app.task(queue="queue2_processing")
 @_with_database_connection_cleanup
+def flush_load_data_batch():
+    """Write the LoadData packets collected since the last run in bulk (load_data/batch.py).
+
+    Origin: Ashu
+    """
+    from wareApp.load_data import batch
+
+    return batch.flush()
+
+
+@app.task(queue="queue2_processing")
+@_with_database_connection_cleanup
 def check_gateway_health():
     """Raise / clear Meter Disconnected, Gateway Disconnected, Service / Modbus alarms.
 

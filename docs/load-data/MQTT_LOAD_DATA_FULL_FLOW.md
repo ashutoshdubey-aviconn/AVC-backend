@@ -104,6 +104,38 @@ flowchart LR
     DailyWrite --> Complete
 ```
 
+### Batch mode (default since 2026-11-27)
+
+With `MQTT_LOAD_DATA_BATCH_SECONDS` > 0 (default 10; 0 = the per-packet flow above) the listener
+does not start a task per packet. Code: `wareApp/load_data/batch.py`.
+
+```mermaid
+flowchart LR
+    Listener[Queue 2 listener] -->|enqueue| BQ[(RabbitMQ
+mqtt.loaddata.batch)]
+    Beat[celerybeat every 10 s] --> Flush[flush_load_data_batch
+queue2_processing, serial]
+    BQ --> Flush
+    Flush --> Parse[Parse packets, site from cache,
+aisle groups in one query]
+    Parse -->|bad payload / unknown leg| DL[Dead letter, as per packet]
+    Parse --> Bulk[One bulk_create of RawLoadData
+in one transaction]
+    Bulk -->|error| Requeue[Requeue every message
+next flush takes them]
+    Bulk -->|commit| Follow[Per reading, arrival order:
+monthly min/max + per-minute roll-up]
+    Follow --> Ack[Ack the messages]
+```
+
+- Same rows and roll-ups as per packet (test `test_load_data_batch.py` compares both paths).
+- Roll-ups run after the raw rows of the whole batch are committed, so they always see them.
+- A roll-up / monthly failure after the commit is logged and does not undo the stored rows
+  (the roll-up recomputes its window on the next minute).
+- The live load graph shows raw data up to 10 s later than before.
+- Log line per flush: `LoadData batch: N packets, M raw rows stored for S sites (BULK CREATE x ms, roll-ups y ms)`.
+- Packets queued as `process_load_data_message` tasks before the switch are still processed.
+
 Rollup safeguards:
 
 - Raw and materialized data are streamed in chunks with only required columns.

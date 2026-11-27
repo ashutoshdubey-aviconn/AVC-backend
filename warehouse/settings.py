@@ -370,6 +370,23 @@ if MQTT_CONSUMPTION_BATCH_SECONDS > 0:
         },
     }
 
+# LoadData packets are collected and written in bulk every N seconds
+# (wareApp/load_data/batch.py, 2026-11-27): one INSERT per batch instead of one Celery task
+# and one INSERT per packet. The live load graph lags by up to N seconds. 0 = one task per
+# packet as before.
+MQTT_LOAD_DATA_BATCH_SECONDS = config("MQTT_LOAD_DATA_BATCH_SECONDS", default=10, cast=int)
+if MQTT_LOAD_DATA_BATCH_SECONDS > 0:
+    CELERY_BEAT_SCHEDULE["flush-load-data-batch"] = {
+        "task": "wareApp.tasks.flush_load_data_batch",
+        "schedule": MQTT_LOAD_DATA_BATCH_SECONDS,
+        # Serial queue-2 worker: never overlaps another LoadData flush. A flush not started in
+        # time is dropped; the next one takes its packets.
+        "options": {
+            "queue": "queue2_processing",
+            "expires": max(MQTT_LOAD_DATA_BATCH_SECONDS - 2, 2),
+        },
+    }
+
 # Data-missing alarms 14 / 15 / 16 (wareApp/mqtt/services/gateway_health.py).
 GATEWAY_HEALTH_CHECK_SECONDS = config("GATEWAY_HEALTH_CHECK_SECONDS", default=300, cast=int)
 GATEWAY_HEALTH_DOWN_MINUTES = config("GATEWAY_HEALTH_DOWN_MINUTES", default=60, cast=int)

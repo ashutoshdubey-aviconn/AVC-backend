@@ -168,6 +168,12 @@ def run_mqtt_client2():
             gateway_activity.seen(envelope.site_id, envelope.gateway_id, envelope.message_type)
 
             from wareApp import tasks
+            from wareApp.load_data import batch as load_data_batch
+
+            if load_data_batch.batching_enabled():
+                # Written in bulk by flush_load_data_batch (2026-11-27).
+                load_data_batch.enqueue(envelope.site_id, envelope.gateway_id, envelope.payload)
+                return
 
             tasks.process_load_data_message.apply_async(
                 args=envelope.task_args,

@@ -382,6 +382,20 @@ class GatewayTopicParserTests(SimpleTestCase):
 
         self.assertIn("Ignoring malformed queue1 topic", logs.output[0])
 
+    @override_settings(MQTT_LOAD_DATA_BATCH_SECONDS=10)
+    def test_queue_two_listener_survives_broker_error_while_parking_for_the_batch(self):
+        client = FakeMqttClient()
+        with patch("wareApp.mqtt.consumers.mqtt.Client", return_value=client):
+            consumers.run_mqtt_client2()
+
+        message = SimpleNamespace(
+            topic="/Acclivate/iOmniControl/156/gateway-01/in/LoadData/state",
+            payload=b"payload",
+        )
+        with patch("wareApp.load_data.batch.enqueue", side_effect=ConnectionError("broker gone")) as park:
+            client.on_message(client, None, message)
+        park.assert_called_once()
+
     # Per-packet routing (batching off).
     @override_settings(MQTT_CONSUMPTION_BATCH_SECONDS=0)
     def test_queue_one_defers_missing_site_validation_to_processing(self):
@@ -400,6 +414,7 @@ class GatewayTopicParserTests(SimpleTestCase):
             args=("consumption", "state", 999999, "gateway-01", "payload"), queue="queue1_processing", delivery_mode=1
         )
 
+    @override_settings(MQTT_LOAD_DATA_BATCH_SECONDS=0)
     def test_queue_two_defers_load_data_processing_without_a_site_query(self):
         client = FakeMqttClient()
         with patch("wareApp.mqtt.consumers.mqtt.Client", return_value=client):
@@ -415,6 +430,23 @@ class GatewayTopicParserTests(SimpleTestCase):
         enqueue.assert_called_once_with(
             args=(156, "gateway-01", "payload"), queue="queue2_processing", delivery_mode=1
         )
+
+    @override_settings(MQTT_LOAD_DATA_BATCH_SECONDS=10)
+    def test_queue_two_parks_load_data_for_the_batch_without_a_site_query(self):
+        client = FakeMqttClient()
+        with patch("wareApp.mqtt.consumers.mqtt.Client", return_value=client):
+            consumers.run_mqtt_client2()
+
+        message = SimpleNamespace(
+            topic="/Acclivate/iOmniControl/156/gateway-01/in/LoadData/state",
+            payload=b"payload",
+        )
+        with patch("wareApp.load_data.batch.enqueue") as park, \
+                patch("wareApp.tasks.process_load_data_message.apply_async") as task:
+            client.on_message(client, None, message)
+
+        park.assert_called_once_with(156, "gateway-01", "payload")
+        task.assert_not_called()
 
     def test_queue_one_processing_task_cleans_connections(self):
         site = SimpleNamespace(id=156)
@@ -441,7 +473,8 @@ class GatewayTopicParserTests(SimpleTestCase):
         with patch("wareApp.mqtt.consumers.mqtt.Client", return_value=client):
             consumers.run_mqtt_client2()
 
-        with patch("wareApp.tasks.process_load_data_message.apply_async") as enqueue:
+        with patch("wareApp.tasks.process_load_data_message.apply_async") as enqueue, \
+                patch("wareApp.load_data.batch.enqueue") as park:
             client.on_message(
                 client,
                 None,
@@ -449,6 +482,7 @@ class GatewayTopicParserTests(SimpleTestCase):
             )
 
         enqueue.assert_not_called()
+        park.assert_not_called()
 
     def test_queue_one_listener_survives_database_error_while_dispatching(self):
         client = FakeMqttClient()
@@ -469,6 +503,7 @@ class GatewayTopicParserTests(SimpleTestCase):
         ):
             client.on_message(client, None, message)
 
+    @override_settings(MQTT_LOAD_DATA_BATCH_SECONDS=0)
     def test_queue_two_listener_survives_database_error_while_dispatching(self):
         client = FakeMqttClient()
         with patch("wareApp.mqtt.consumers.mqtt.Client", return_value=client):

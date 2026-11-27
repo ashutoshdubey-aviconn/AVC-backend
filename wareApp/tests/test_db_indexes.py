@@ -157,12 +157,24 @@ class DailyCoveringIndexTests(TestCase):
         from django.db.models import Sum
         from wareApp.models import DailySiteReading
         site = Site.objects.create(site_name="Daily site", site_type=2)
-        DailySiteReading.objects.create(associated_Site=site, leg_id="1", unit_consumption=5, energy_saved=2,
-                                        reading_for=datetime(2026, 11, 26).date(), is_visible=True)
+        # Like a real site: 30 aisles x 60 days, so stepping through every leg of the site in
+        # (site, leg, date) costs more than one range of (site, date).
+        from datetime import timedelta
+        start = datetime(2026, 10, 1).date()
+        DailySiteReading.objects.bulk_create([
+            DailySiteReading(associated_Site=site, leg_id=str(leg), unit_consumption=5,
+                             energy_saved=2 if (leg == 1 and day == 56) else 0,
+                             reading_for=start + timedelta(days=day), is_visible=True)
+            for leg in range(1, 31) for day in range(60)
+        ])
+        with connection.cursor() as cursor:
+            cursor.execute('ANALYZE "wareApp_dailysitereading"')
         queryset = DailySiteReading.objects.filter(associated_Site=site, reading_for__range=("2026-11-01", "2026-11-30"))
         with connection.cursor() as cursor:
             cursor.execute("SET LOCAL enable_seqscan = off")
             cursor.execute("SET LOCAL enable_bitmapscan = off")
             plan = queryset.values("reading_for").annotate(s=Sum("energy_saved")).explain()
-        self.assertIn("Index Only Scan using idx_daily_site_date", plan)
+        # Index-only on a vacuumed table (as on test); in a fresh test table the visibility map
+        # is empty, so the planner may pick a plain index scan of the same index.
+        self.assertIn("using idx_daily_site_date", plan)
         self.assertEqual(queryset.aggregate(s=Sum("energy_saved"))["s"], 2)
