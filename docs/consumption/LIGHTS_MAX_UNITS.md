@@ -80,6 +80,14 @@ The lights are also asked while doing the **Automatic baseline** (user request):
   editor per aisle and a "Buffer for other loads" field above the table; a baseline above
   the lights' max is flagged; the confirmation says how many aisles' lights are saved.
 
+### Lights & Max Units panel inside the Automatic baseline (demo, 2026-12-02)
+
+User request: whenever a colleague does a baseline, the Lights & Max Units panel shows inside
+the Automatic baseline (Baseline page), open by default with a Show / Hide button next to
+Calculate; the site page keeps its own Lights & Max Units button as it is. A save in the
+embedded panel updates the baseline table's Lights column and buffer without a new Calculate.
+For a demo to the team lead first; they decide how to keep it (frontend `887648c`).
+
 ## Tests
 
 `wareApp/tests/test_aisle_lights.py` (15), `BaselineLightsTests` in `test_baseline_setup.py` (4),
