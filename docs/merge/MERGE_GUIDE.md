@@ -40,7 +40,7 @@ Main's **own edits**, the only code there that is in none of our branches:
 |---|---|---|---|
 | Customer 74 (YusenLogistics) in the super-admin customer lists | views.py (`CustomerSnapshotApi.post`, `LoadGraphApi*.post` ...) | Yes (17 Nov) | Keep ours |
 | User type 6 `AVC_Super_admin` | models.py `User.user_type` | No | Port (choices only, no migration needed for data) |
-| `MonitoringCustomerSitesInfo` API: `monitoringCustomerSites/`, `monitoringSitesList/` (sites that send consumption pings) | views.py, urls.py | No | Port into `wareApp/views/monitoring.py` + urls |
+| `MonitoringCustomerSitesInfo` API: `monitoringCustomerSites/`, `monitoringSitesList/` (sites that send consumption pings) | views.py, urls.py | No | Port into `wareApp/views/gateway.py` + urls |
 | Redis cache `CACHES` | settings.py | No (ours uses the default cache setting) | Port; our cooldown / site cache / idempotency then use Redis |
 | Admin pages for HomeGatewayStatus and MeterDisconnectionEvent | admin.py | No | Port |
 | AisleGroup `dg_fuel_enabled` / `dg_fuel_provider` / `dg_fuel_vehicle_number` and more | models.py, migrations 0075 / 0076 (applied 31 Oct) | Partly (ours has DG fuel per aisle differently) | Compare fields, map in the migration reconciliation |

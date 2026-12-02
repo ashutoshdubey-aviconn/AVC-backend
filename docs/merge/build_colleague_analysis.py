@@ -224,7 +224,7 @@ COMPARE = [
      "No Gateway Disconnected, Gateway Service issue (Modbus), Meter Disconnected or Consumption Spike.",
      "-", "-",
      "All four live on test, plus Gateway Status panel (Super Admin).",
-     "wareApp/mqtt/services/gateway_health.py; spike_alarms.py; views/monitoring.py",
+     "wareApp/mqtt/services/gateway_health.py; spike_alarms.py; views/gateway.py",
      "types 15 -> offline, 16 -> modbus_issue",
      "Ours", "Outages go unnoticed.",
      "Medium", "Keep ours."),

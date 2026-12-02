@@ -662,9 +662,9 @@ with `manage.py replay_dead_letters --type LoadData --apply`.
         "files": [
             ("wareApp/recovery/views.py, urls.py", "RecoveryUploadAPIView (/api/v1/recovery/upload/)"),
             ("wareApp/recovery/processor.py, service.py", "process_http_recovery, process_hourly, process_runtime, update_daily_from_hourly"),
-            ("wareApp/views/gateway_overheat.py", "GatewayOverheatAlertApi (throttle gateway_overheat 60/min)"),
+            ("wareApp/views/gateway.py", "GatewayOverheatAlertApi (throttle gateway_overheat 60/min)"),
             ("wareApp/gateway_overheat.py", "parse_alert, record_overheat"),
-            ("wareApp/views/monitoring.py", "MeterDisconnectionIngestView"),
+            ("wareApp/views/gateway.py", "MeterDisconnectionIngestView"),
             ("Tables", "HourlySiteReading, DailySiteReading, SupplyLoadTimeShare, AlarmNotifications, MeterDisconnectionEvent"),
         ],
         "details": """
@@ -980,7 +980,7 @@ while the e-mail went out once that day.
             ("upd", "hour"), ("new", "hour"), ("hour", "mail", "no"),
         ],
         "files": [
-            ("wareApp/views/gateway_overheat.py", "GatewayOverheatAlertApi, GatewayOverheatThrottle"),
+            ("wareApp/views/gateway.py", "GatewayOverheatAlertApi, GatewayOverheatThrottle"),
             ("wareApp/gateway_overheat.py", "parse_alert, record_overheat, GATEWAY_OVERHEAT_ALARM_TYPE"),
             ("wareApp/alarm_feed.py", "shown as source 'gateway' with the matching home gateway id"),
             ("Settings", "GATEWAY_OVERHEAT_STORE_SECONDS = 60, GATEWAY_OVERHEAT_EMAIL_SECONDS = 3600"),

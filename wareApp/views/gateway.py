@@ -1,5 +1,11 @@
-"""Site/gateway health: pings, gateway status, meter disconnections."""
+"""Gateway APIs: gateway status, meter disconnections, consumption / Celery pings, last entries per
+aisle, and the gateways' overheat alerts.
 
+Was views/monitoring.py; views/gateway_overheat.py merged in (2026-12-03, user request). Routes and
+class names are unchanged.
+"""
+
+import logging
 import re
 from collections import defaultdict
 
@@ -8,8 +14,10 @@ from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from wareApp.gateway_overheat import InvalidOverheatAlert, parse_alert, record_overheat
 from wareApp.models import (
     AisleGroup,
     AlarmNotifications,
@@ -26,6 +34,8 @@ from wareApp.models import (
 )
 from wareApp.serializers import MeterDisconnectionEventSerializer
 from wareApp.utility import entryExit
+
+logger = logging.getLogger(__name__)
 
 
 class SiteConsumptionPingApi(APIView):
@@ -858,3 +868,42 @@ class HomeGatewayStatusApi(APIView):
                 {"status": 500, "message": "Internal Server Error", "error": str(err)},
                 status=500,
             )
+
+
+# ---- Gateway overheat alerts (was views/gateway_overheat.py) ----------------------------------
+
+class GatewayOverheatThrottle(AnonRateThrottle):
+    """Gateways post every few seconds while hot; allow that, cap anything more.
+
+    Origin: Ashu
+    """
+
+    scope = "gateway_overheat"
+
+
+class GatewayOverheatAlertApi(APIView):
+    # Called by the gateway script, which has no account or token.
+    """API view for /api/temp/dispatch/mail/ (POST; Open: no login (AllowAny); rate limit
+    [GatewayOverheatThrottle]). Returns error, status.
+
+    Origin: Ashu
+    """
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [GatewayOverheatThrottle]
+
+    def post(self, request):
+        """POST /api/temp/dispatch/mail/. No request fields. Response keys: error, status.
+
+        Origin: Ashu
+        """
+        try:
+            alert = parse_alert(request.data)
+            outcome = record_overheat(alert)
+        except InvalidOverheatAlert as error:
+            return Response({"status": "rejected", "error": str(error)},
+                            status=status.HTTP_400_BAD_REQUEST)
+        except Site.DoesNotExist:
+            return Response({"status": "rejected", "error": "unknown site"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response({"status": outcome})
