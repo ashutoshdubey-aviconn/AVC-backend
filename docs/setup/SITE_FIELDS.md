@@ -37,7 +37,7 @@ The frontend reads them in `customer-dashboard`, `wh-metering`, `warehouse` (sit
 | `is_live` | yes/no | 63 | `views/energy_saving.py`, `views/submetering.py`, `views/superadmin.py`, `views/monitoring.py`, `mqtt/services/alarm_sites.py`, `aisle_limits.py`, `baseline_setup.py` | The real "site is in service" switch: Super Admin totals count live sites only; customer users (types 4, 5) see a site's readings only when it is live and from its live date; Consumption Spike and gateway / meter outage alarms are checked for live sites (and aisles shown under one); the alarm limits job runs on live sites. Set by the automatic baseline. |
 | `live_date` | date-time | 102 | `views/energy_saving.py`, `views/submetering.py`, `views/customer.py`, `provisioning.py` (set to now), `baseline_setup.py` | Customer users see readings and saving **from this day**; snapshot totals start here when `baseline_date` is empty. Automatic baseline: the date given, else kept, else the baseline start (test only). |
 | `baseline_date` | date-time | 46 | `views/customer.py`, `views/energy_saving.py`, `baseline_setup.py` | Customer page saving and consumption totals count from this day (else from `live_date`). Set by the automatic baseline to the baseline start. |
-| `is_visible` | yes/no | 19 | **no API reads it**; written by the automatic baseline (test only) | Meant: customer users see the site only when true. **Not enforced anywhere**: the customer site list (`getCustomerSites/`) and customer totals do not filter on it, so the new "Visible to customer users" tick has no effect yet. |
+| `is_visible` | yes/no | 19 (main), all (test) | `site_visibility.py`; `views/customer.py` (`getCustomerSites/`, `customerSnapShotEnergySavingApi/`, `alarmListOnCustomerPage/`, `getCustAlarmGraph/`), `views/site.py` (`switchSiteDashboard/`, `site-details/`); `baseline_setup.py` | **Enforced since 2026-12-02 (test only):** Customer (4) and Customer Site Manager (5) users don't see a site with `is_visible` false: left out of their site list, totals, alarm list / graph and site switch; its details answer 404. Super Admin / Aviconn users see all. Default true; migration 0124 set every empty value to true. On main it was never used (40 live sites empty; only echoed by two monitoring APIs). Set with "Visible to customer users" in the automatic baseline. |
 | `is_active` | yes/no | 25 | **no code reads it** | Unused on the site. (The aisle's `AisleGroup.is_active` is the one that matters: baseline and saving are worked out only for active aisles; the automatic baseline sets it for the ticked aisles.) |
 
 ## 3. Site details shown on the site page
@@ -105,9 +105,7 @@ The frontend reads them in `customer-dashboard`, `wh-metering`, `warehouse` (sit
 
 ## Open points
 
-1. **`is_visible` is not enforced.** To make "Visible to customer users" work, the customer site
-   list and customer totals (`views/customer.py`) would filter out sites with `is_visible`
-   false for customer users (types 4, 5); Super Admin keeps seeing all.
+1. Done 2026-12-02: `is_visible` is enforced for customer users (see the table above).
 2. `is_active` (site), `max_threshold_value`, `customer_dg_fuel_visible_date`,
    `dg_fuel_minimum_level`, `dg_overtime` and the six empty totals are unused: keep or remove.
 3. Voltage / PF limits can only be entered in Django admin.
