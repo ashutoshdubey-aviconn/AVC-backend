@@ -313,6 +313,8 @@ class BaselineSetup(APIView):
      "operation_hours": {"hours": 12, "start": "08:00", "end": "20:00"},  # optional: site NL hours
      "lights": {"1273": [{"label": "Tube", "watt": 20, "count": 40}]},   # optional: light groups per leg
      "light_buffer_percent": 20,                    # optional: buffer for other loads on top of the lights
+     "site_visible": true,                          # optional: customer users see the site (Site.is_visible)
+     "live_date": "2026/11/01",                     # optional: saving counted from it (Site.live_date)
      "apply": false}                                # false = preview (default)
 
     See wareApp/baseline_setup.py and docs/consumption/BASELINE_SETUP.md.
@@ -339,6 +341,7 @@ class BaselineSetup(APIView):
                 site, data.get("sample_from"), data.get("sample_to"), data.get("effective_from"),
                 data.get("legs"), data.get("overrides"), operation_hours=data.get("operation_hours"),
                 lights=data.get("lights"), light_buffer_percent=data.get("light_buffer_percent"),
+                site_visible=data.get("site_visible"), live_date=data.get("live_date"),
             )
             body = {"status": 200, "applied": False, "plan": the_plan.as_dict()}
             if str(data.get("apply", "")).lower() in ("1", "true", "yes"):

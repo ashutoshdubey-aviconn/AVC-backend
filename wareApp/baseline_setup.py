@@ -215,6 +215,8 @@ class Plan:
     errors: list = field(default_factory=list)
     operation_hours: dict = None  # new NL operation hours (parse_operation_hours), None = keep the site's
     light_buffer_percent: int = None  # new buffer % for other loads on top of the lights, None = keep
+    site_visible: bool = None  # Site.is_visible (customer users see the site), None = keep (2026-12-02)
+    live_date: date = None  # Site.live_date (saving counted from it), None = keep, else the start date
     notes: list = field(default_factory=list)  # shown, never blocking (e.g. hours also change other aisles)
 
     def data_sites(self):
@@ -254,13 +256,19 @@ class Plan:
             "data_sites": [{"site_id": sid, "site_name": s.site_name} for sid, s in sorted(self.data_sites().items())],
             "light_buffer_percent": {"current": light_capacity.buffer_percent(self.site),
                                      "new": self.light_buffer_percent},
+            "site_settings": {
+                "current": {"is_live": bool(self.site.is_live), "is_visible": bool(self.site.is_visible),
+                            "live_date": None if self.site.live_date is None else f"{self.site.live_date:%Y/%m/%d}"},
+                "new": {"is_visible": self.site_visible,
+                        "live_date": None if self.live_date is None else f"{self.live_date:%Y/%m/%d}"},
+            },
             "notes": self.notes,
             "errors": self.errors,
         }
 
 
 def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides=None, today=None,
-         operation_hours=None, lights=None, light_buffer_percent=None):
+         operation_hours=None, lights=None, light_buffer_percent=None, site_visible=None, live_date=None):
     """Work out the baseline per aisle (and the hourly baseline with the new operation hours when
     given); changes nothing.
 
@@ -342,8 +350,19 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
         ).values_list("leg_id", "baseline_from")
     }
 
+    if site_visible not in (None, ""):
+        if isinstance(site_visible, str):
+            if site_visible.strip().lower() not in ("1", "0", "true", "false", "yes", "no"):
+                raise BaselineSetupError("site_visible must be true or false")
+            site_visible = site_visible.strip().lower() in ("1", "true", "yes")
+        site_visible = bool(site_visible)
+    else:
+        site_visible = None
+    live_day = parse_day(live_date, "live_date") if live_date else None
+    if live_day and live_day > today:
+        raise BaselineSetupError("live_date cannot be in the future")
     result = Plan(site, sample_from, sample_to, effective_from, [], operation_hours=new_hours,
-                  light_buffer_percent=new_buffer)
+                  light_buffer_percent=new_buffer, site_visible=site_visible, live_date=live_day)
     for leg, aisle in legs_of.items():
         item = AislePlan(aisle, override=overrides.get(leg))
         if leg in lights:
@@ -578,8 +597,14 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
                 aisle.is_active = True
                 aisle.save(update_fields=["is_active"])
         site.is_live = True
-        if site.live_date is None:
-            site.live_date = datetime.now()
+        # Live date (saving is counted from it): the one given, else kept, else the start date
+        # (2026-12-02; was "now" when empty).
+        if the_plan.live_date is not None:
+            site.live_date = datetime.combine(the_plan.live_date, time.min)
+        elif site.live_date is None:
+            site.live_date = datetime.combine(the_plan.effective_from, time.min)
+        if the_plan.site_visible is not None:
+            site.is_visible = the_plan.site_visible
         site.baseline_date = datetime.combine(the_plan.effective_from, time.min)
         for key, attr in (("name", "site_manager"), ("contact", "site_manager_contact"), ("email", "site_manager_email")):
             if manager.get(key):
@@ -600,8 +625,9 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
             if item.lights_given:
                 light_capacity.save_groups(item.aisle, item.light_groups)
         if the_plan.light_buffer_percent is not None:
+            # Typed: the daily limits job keeps it (light_buffer_manual).
             Site.objects.filter(id__in={site.id, *data_sites}).update(
-                light_buffer_percent=the_plan.light_buffer_percent)
+                light_buffer_percent=the_plan.light_buffer_percent, light_buffer_manual=True)
         changed = {"daily": 0, "hourly": 0}
         for site_id, legs in _legs_by_site([item.aisle for item in the_plan.aisles]).items():
             data_site = site if site_id == site.id else Site.objects.get(pk=site_id)
@@ -623,7 +649,7 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
     return {"baselines": baselines, "backfill": changed, "site": {
         "is_live": site.is_live, "live_date": site.live_date, "baseline_date": site.baseline_date,
         "site_manager": site.site_manager, "site_manager_contact": site.site_manager_contact,
-        "site_manager_email": site.site_manager_email,
+        "site_manager_email": site.site_manager_email, "is_visible": site.is_visible,
         "operation_hours": _hours_dict(the_plan.hours_site().nl_operation_hours, the_plan.hours_site().nl_operation_start_time,
                                        the_plan.hours_site().nl_operation_end_time),
     }}

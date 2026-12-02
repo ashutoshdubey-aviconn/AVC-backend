@@ -423,6 +423,16 @@ if CONSUMPTION_SPIKE_CHECK_SECONDS > 0:
         "options": {"queue": "queue2_processing", "expires": max(CONSUMPTION_SPIKE_CHECK_SECONDS - 10, 10)},
     }
 
+# Consumption alarm limits after going live and the light buffer (wareApp/aisle_limits.py, 2026-12-02):
+# idempotent, so a few runs a day are enough; 0 = off.
+ALARM_LIMITS_CHECK_SECONDS = config("ALARM_LIMITS_CHECK_SECONDS", default=21600, cast=int)
+if ALARM_LIMITS_CHECK_SECONDS > 0:
+    CELERY_BEAT_SCHEDULE["store-alarm-limits"] = {
+        "task": "wareApp.tasks.store_alarm_limits",
+        "schedule": ALARM_LIMITS_CHECK_SECONDS,
+        "options": {"queue": "queue2_processing", "expires": max(ALARM_LIMITS_CHECK_SECONDS - 60, 60)},
+    }
+
 # Automatic consumption spike spread: removed 2026-11-25 (declined by the team lead); spreading is manual only.
 
 # Closing resolved alarms (wareApp/mqtt/services/alarm_closer.py).

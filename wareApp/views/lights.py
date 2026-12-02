@@ -135,7 +135,8 @@ class AisleLightsApi(APIView):
             if "buffer_percent" in data:
                 buffer = _whole(data.get("buffer_percent"), "buffer_percent", 0, MAX_BUFFER_PERCENT)
                 site_ids = {site.id, *(a.site_id for a in shown_aisles(site))}
-                Site.objects.filter(id__in=site_ids).update(light_buffer_percent=buffer)
+                # Typed by hand: the daily limits job keeps it.
+                Site.objects.filter(id__in=site_ids).update(light_buffer_percent=buffer, light_buffer_manual=True)
                 msg = f"Buffer set to {buffer}%."
                 logger.info("Light buffer set: site=%s sites=%s buffer=%s user=%s",
                             site.id, sorted(site_ids), buffer, request.user.id)

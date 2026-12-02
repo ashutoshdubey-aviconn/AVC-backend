@@ -12,8 +12,11 @@ Rules (decided 2026-10-20):
   or >= ``site.bypass_consumption_units`` when the site sets it (override).
   It supersedes High Consumption for that day, so High covers 75-100 %.
   (Changed 2026-10-23: before, Bypassed fired only with the site value set.)
-* High Consumption (7): consumption >= ``site.high_consumption_units``, else
-  >= baseline x ``site.high_consumption_baseline_percent`` (default 75 %).
+* High Consumption (7): consumption >= the aisle's own limit
+  (``AisleGroup.high_consumption_units``: its first days after going live x
+  ``site.high_consumption_avg_percent`` %, or typed; wareApp/aisle_limits.py, 2026-12-02),
+  else >= ``site.high_consumption_units``, else >= baseline x
+  ``site.high_consumption_baseline_percent`` (default 75 %).
 * Low Consumption (8): consumption < baseline x (1 - ``site.min_threshold_value`` %);
   only for sites that set ``min_threshold_value``.
   Not automatic on purpose: low consumption is the normal result (median
@@ -533,10 +536,14 @@ def _evaluate_daily_alarms(site, aisle_group, daily_reading):
         return (baseline * _high_percent(site) / 100, "baseline") if baseline else (None, None)
 
     def high_legacy():
-        """High Consumption limit from the site's fixed units when set, else the automatic one.
+        """High Consumption limit: the aisle's own (post-live average x %, or typed; 2026-12-02),
+        else the site's fixed units, else the automatic one.
 
         Origin: Ashu
         """
+        aisle_units = getattr(aisle_group, "high_consumption_units", None)
+        if aisle_units:
+            return aisle_units, "aisle limit"
         units = getattr(site, "high_consumption_units", None)
         return (units, "site setting") if units is not None else high_auto()
 

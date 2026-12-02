@@ -87,6 +87,13 @@ class Site(models.Model):
     # Extra % on top of the lights' units for other loads, when the max possible units of an
     # aisle are worked out from its lights (AisleLight, wareApp/light_capacity.py; 2026-12-02).
     light_buffer_percent = models.FloatField(default=20)
+    # True when the buffer was typed by hand: the daily limits job never changes it (2026-12-02).
+    light_buffer_manual = models.BooleanField(default=False)
+    # Consumption alarm limits worked out after going live (wareApp/aisle_limits.py, 2026-12-02):
+    # each aisle's average of its first `limits_sample_days` days from its baseline date is its normal
+    # use; High Consumption = that average x `high_consumption_avg_percent` %.
+    limits_sample_days = models.PositiveSmallIntegerField(default=7)
+    high_consumption_avg_percent = models.FloatField(default=150)
     is_pf_visible = models.BooleanField(default=False)
     is_loadGraph_visible = models.BooleanField(default=False)
     show_dg_mains_run_time = models.BooleanField(default=False)
@@ -326,6 +333,14 @@ class AisleGroup(models.Model):
         blank=True,
     )
     dg_fuel_vehicle_number = models.CharField(max_length=50, null=True, blank=True)
+    # Consumption alarm limits of this aisle (wareApp/aisle_limits.py, decided 2026-12-02):
+    # normal_daily_kwh = average of the first days after its baseline date (limits_from = that
+    # baseline date); high_consumption_units = its High Consumption limit in kWh/day. Stored by the
+    # daily limits job unless limits_manual (typed by hand, never overwritten).
+    normal_daily_kwh = models.FloatField(blank=True, null=True)
+    high_consumption_units = models.FloatField(blank=True, null=True)
+    limits_from = models.DateField(blank=True, null=True)
+    limits_manual = models.BooleanField(default=False)
     virtual_siteID = models.ForeignKey(
         to=Site,
         on_delete=models.CASCADE,

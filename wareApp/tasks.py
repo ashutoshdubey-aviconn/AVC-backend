@@ -442,6 +442,19 @@ def check_consumption_spikes():
     return spike_alarms.scan()
 
 
+@app.task(queue="queue2_processing")
+@_with_database_connection_cleanup
+def store_alarm_limits():
+    """Store each aisle's alarm limits from its first days after going live, and the light buffer
+    (wareApp/aisle_limits.py).
+
+    Origin: Ashu
+    """
+    from wareApp import aisle_limits
+
+    return aisle_limits.store_all()
+
+
 @_with_database_connection_cleanup
 def _save_load_data(site_id, gateway_id, message):
     """Saves one LoadData packet and its roll-ups (our LoadData code, wareApp/load_data/).
