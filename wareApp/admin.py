@@ -4,6 +4,7 @@ from wareApp.mqtt.services.cooldown import release_recovery_request
 from .models import (
     PendingEmail,
     AisleGroup,
+    AisleLight,
     AisleInfo,
     AisleSyncRecoveryStatus,
     AlarmNotifications,
@@ -143,12 +144,23 @@ class SiteBaselineFields(admin.ModelAdmin):
     ]
 
 
+class AisleLightInline(admin.TabularInline):
+    """Light groups of an aisle (count x watt), edited on the aisle's admin page (2026-12-02).
+
+    Origin: Ashu
+    """
+    model = AisleLight
+    fields = ["label", "watt", "count"]
+    extra = 0
+
+
 @admin.register(AisleGroup)
 class AisleGroupFields(admin.ModelAdmin):
     """Django admin page for AisleGroup.
 
     Origin: Ashu (changed from main)
     """
+    inlines = [AisleLightInline]
     list_select_related = ["site"]
     list_display = [
         "site",
@@ -180,6 +192,7 @@ class SiteFields(admin.ModelAdmin):
         "nl_operation_hours",
         "high_consumption_units",
         "bypass_consumption_units",
+        "light_buffer_percent",
     ]
 
 

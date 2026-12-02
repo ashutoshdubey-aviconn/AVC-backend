@@ -23,6 +23,11 @@ Rules (decided 2026-10-20):
   active hour falls outside the window or there are more active hours than
   ``nl_operation_hours``. A High Consumption alarm on the same day names it
   as the cause.
+* Above Max Possible Consumption (18, decided 2026-12-02): the day's stored
+  consumption is above what the aisle's lights can use - connected load x hours
+  (EL 24 h, NL the site's NL hours) + the site's ``light_buffer_percent`` (default
+  20 %) for other loads (wareApp/light_capacity.py). Only aisles with light
+  groups (AisleLight); needs no baseline; the value is kept as reported.
 
 Per site and type an AlarmSetting (wareApp/mqtt/services/alarm_policy.py) can override these
 rules (decided 2026-10-27): Off = not raised; Manual = its threshold in kWh per
@@ -67,6 +72,7 @@ HIGH_CONSUMPTION = 7
 LOW_CONSUMPTION = 8
 BYPASSED = 11
 OPERATION_HOURS_INCREASED = 12
+ABOVE_MAX_POSSIBLE = 18
 
 
 def _high_percent(site):
@@ -141,10 +147,10 @@ METER_READING_ISSUE = 10
 # High priority (decided 2026-11-02): Bypassed, High Consumption, Operation
 # Hours Increased (and Meter Reading Issue / Consumption Spike, raised
 # elsewhere). Low Consumption stays Medium.
-HIGH_PRIORITY_TYPES = frozenset({BYPASSED, HIGH_CONSUMPTION, OPERATION_HOURS_INCREASED})
+HIGH_PRIORITY_TYPES = frozenset({BYPASSED, HIGH_CONSUMPTION, OPERATION_HOURS_INCREASED, ABOVE_MAX_POSSIBLE})
 # Alarms that belong to one day only: active that day, e-mailed every day they
 # happen, closed at the end of the day they were raised (alarm_closer.py).
-EVERY_DAY_TYPES = frozenset({HIGH_CONSUMPTION, LOW_CONSUMPTION, BYPASSED})
+EVERY_DAY_TYPES = frozenset({HIGH_CONSUMPTION, LOW_CONSUMPTION, BYPASSED, ABOVE_MAX_POSSIBLE})
 
 
 def priority_of(alarm_type):
@@ -407,7 +413,53 @@ def _record(site, aisle_group, day, alarm_type, title, to_do, details,
     return True
 
 
+def check_above_max_possible(site, aisle_group, day, consumption):
+    """Above Max Possible Consumption (18, decided 2026-12-02): the day's stored consumption is
+    above the most the aisle's lights can use (connected load x hours + the site's buffer %,
+    wareApp/light_capacity.py). Only for aisles with light groups; the value is kept as reported.
+    Returns True when the alarm was stored.
+
+    Origin: Ashu
+    """
+    if alarm_policy.is_off(site.id, ABOVE_MAX_POSSIBLE):
+        return False
+    from wareApp import light_capacity
+
+    cap = light_capacity.capacity(aisle_group, site=site, day=day)
+    limit = cap.max_daily_kwh
+    if limit is None or consumption <= limit:
+        return False
+    return _record(
+        site, aisle_group, day, ABOVE_MAX_POSSIBLE, "Above Max Possible Consumption Alarm",
+        f"Above max possible: consumption={consumption:.2f}, max={limit:.2f} "
+        f"({cap.lights} lights, {cap.connected_kw:.3f} kW x {cap.hours:g} h + {cap.buffer_percent:g}%).",
+        [
+            ["Supply", f"{cap.supply} ({cap.hours:g} h)", False],
+            ["Consumption (kWh)", f"{consumption:.2f}", True],
+            ["Lights", f"{cap.lights} ({', '.join(f'{c} x {w} W' for _, w, c in cap.groups)})", False],
+            ["Connected load (kW)", f"{cap.connected_kw:.3f}", False],
+            ["Expected units (kWh)", f"{cap.expected_daily_kwh:.2f}", False],
+            ["Max possible (kWh)", f"{limit:.2f} (+{cap.buffer_percent:g}% buffer)", False],
+        ],
+        value=consumption,
+    )
+
+
 def evaluate_daily_alarms(site, aisle_group, daily_reading):
+    """Every daily alarm of one aisle for the day (see _evaluate_daily_alarms), plus Above Max
+    Possible Consumption.
+
+    Origin: Ashu
+    """
+    day = daily_reading.reading_for
+    consumption = daily_reading.unit_consumption or 0.0
+    # Needs no baseline, so it is checked apart from the baseline alarms (decided 2026-12-02).
+    above_max = check_above_max_possible(site, aisle_group, day, consumption)
+    stored = _evaluate_daily_alarms(site, aisle_group, daily_reading)
+    return (["Above Max Possible Consumption"] if above_max else []) + stored
+
+
+def _evaluate_daily_alarms(site, aisle_group, daily_reading):
     """Evaluate all daily alarms of one aisle for ``daily_reading.reading_for``.
 
     Returns the titles of the alarms stored by this call.

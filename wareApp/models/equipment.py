@@ -1,7 +1,8 @@
 """Fire equipment inventory, lights and fans."""
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from .setup import Site
+from .setup import AisleGroup, Site
 
 
 class FireEquipmentsSystemType(models.Model):
@@ -69,6 +70,30 @@ class LightsData(models.Model):
         Origin: main (unchanged)
         """
         return self.areaName
+
+
+class AisleLight(models.Model):
+    """Table wareApp_aislelight: one group of identical lights on an aisle (e.g. 40 lights of 20 W,
+    10 highbay lights of 200 W). An aisle can have any number of groups; the max possible units of
+    the aisle are worked out from them (wareApp/light_capacity.py, decided 2026-12-02).
+
+    Origin: Ashu
+    """
+    aisle = models.ForeignKey(AisleGroup, on_delete=models.CASCADE, related_name="light_groups")
+    label = models.CharField(max_length=50, blank=True, default="")
+    watt = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5000)])
+    count = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(100000)])
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["aisle_id", "id"]
+
+    def __str__(self):
+        """Text for this row in admin and logs, e.g. "40 x 20 W (Tube)".
+
+        Origin: Ashu
+        """
+        return f"{self.count} x {self.watt} W" + (f" ({self.label})" if self.label else "")
 
 
 class FansData(models.Model):

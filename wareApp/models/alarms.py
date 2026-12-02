@@ -42,6 +42,8 @@ class AlarmNotifications(models.Model):
     GATEWAY_DISCONNECTED = 15
     GATEWAY_SERVICE_ISSUE = 16
     CONSUMPTION_SPIKE = 17
+    # Day above the max the aisle's lights (+ buffer) can use (wareApp/light_capacity.py, 2026-12-02).
+    ABOVE_MAX_POSSIBLE = 18
     alarm_type = (
         (HIGH_VOLTAGE, "High Voltage"),
         (LOW_VOLTAGE, "Low Voltage"),
@@ -61,9 +63,10 @@ class AlarmNotifications(models.Model):
         (GATEWAY_DISCONNECTED, "Gateway Disconnected"),
         (GATEWAY_SERVICE_ISSUE, "Gateway Service / Modbus Issue"),
         (CONSUMPTION_SPIKE, "Consumption Spike"),
+        (ABOVE_MAX_POSSIBLE, "Above Max Possible Consumption"),
     )
     POWER_TYPES = frozenset({0, 1, 2, 3, 4, 5, 6, 9})
-    CONSUMPTION_TYPES = frozenset({7, 8, 10, 11, 12, 14, 17})
+    CONSUMPTION_TYPES = frozenset({7, 8, 10, 11, 12, 14, 17, 18})
     GATEWAY_TYPES = frozenset({13, 15, 16})
 
     PRIORITY_HIGH, PRIORITY_MEDIUM, PRIORITY_LOW = 0, 1, 2

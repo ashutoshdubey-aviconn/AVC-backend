@@ -84,6 +84,9 @@ class Site(models.Model):
     high_consumption_units = models.FloatField(blank=True, null=True)
     bypass_consumption_units = models.FloatField(blank=True, null=True)
     high_consumption_baseline_percent = models.FloatField(blank=True, null=True)
+    # Extra % on top of the lights' units for other loads, when the max possible units of an
+    # aisle are worked out from its lights (AisleLight, wareApp/light_capacity.py; 2026-12-02).
+    light_buffer_percent = models.FloatField(default=20)
     is_pf_visible = models.BooleanField(default=False)
     is_loadGraph_visible = models.BooleanField(default=False)
     show_dg_mains_run_time = models.BooleanField(default=False)

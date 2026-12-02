@@ -76,6 +76,7 @@ from .equipment import (  # noqa: F401
     FireEquipmentsSystemType,
     FireEquipmentsSystem,
     LightsData,
+    AisleLight,
     FansData,
 )
 from .sync import (  # noqa: F401
@@ -149,6 +150,7 @@ __all__ = [
     "FireEquipmentsSystemType",
     "FireEquipmentsSystem",
     "LightsData",
+    "AisleLight",
     "FansData",
     "RecoveryMonitor",
     "AisleSyncRecoveryStatus",
