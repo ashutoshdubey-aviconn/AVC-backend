@@ -41,6 +41,23 @@ First result on test (site 200, 1-7 Nov): HB-LDB1 normal 192.50 -> High 288.75 k
 after going live (normal is 82-94 % of the baseline), so High at 150 % is above the baseline and
 Bypassed fires first; a lower % (or a typed limit) is needed for High to matter on such sites.
 
+## Paused on test (2026-12-03)
+
+The first job run (2 Dec 23:41) gave 393 aisles a limit; 385 of them came from old baseline dates
+(2019 to Sep 2026), so "normal" was years-old days, and small aisles got tiny limits (e.g. MEZ-OA
+0.18 kWh/day, baseline 2.89). The 2 Dec day-end check raised 38 High Consumption alarms (38
+e-mails); 32 would not have fired under the old rule (baseline x 75 %). On the user's request:
+
+- the 385 automatic limits from baselines before Oct 2026 were cleared (those aisles use the old
+  rule again); the 8 from the 1 Nov baselines of sites 195 / 198 were kept; typed limits: none;
+  backup table `fov2_backup_aisle_limits_20261203` on test;
+- the job is off on test (`ALARM_LIMITS_CHECK_SECONDS=0` in `warehouse/.env`, celerybeat
+  restarted; `.env` backup `backups/deploy/env_before_limits_pause_20261202T185358`).
+
+To be decided: which aisles get the post-live limit (only new baselines / recent days / off), a
+floor (never below baseline x 75 %, or normal + N kWh), and whether "normal x 150 %" is High or a
+lower priority.
+
 ## API (Super Admin)
 
 - `GET /api/alarmLimits/?site_id=` -> settings and per aisle: baseline and its date, days averaged,
