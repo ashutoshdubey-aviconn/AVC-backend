@@ -64,9 +64,26 @@ Site page -> **Lights & Max Units** (Super Admin): table of aisles, edit an aisl
 groups in place (common watt sizes offered, any watt allowed), buffer %, site totals.
 Also in Django admin on the aisle page.
 
+## In the automatic baseline (since 2026-12-02)
+
+The lights are also asked while doing the **Automatic baseline** (user request):
+
+- `POST /api/baselineSetup/` takes optional `"lights": {leg_id: [{label, watt, count}]}`
+  and `"light_buffer_percent"`. The preview returns per aisle `lights` (groups, changed,
+  lights, connected_kw, expected_daily_kwh, max_daily_kwh, max_hourly_kwh) worked out
+  with the **planned** hours and buffer, plus `light_buffer_percent: {current, new}`, and
+  warns "baseline X kWh is above the max the lights allow (Y kWh/day)".
+- Set baseline (apply) saves the sent aisles' lights (`[]` removes them; aisles not sent
+  keep theirs) and the buffer on the site and its data sites, in the same transaction as
+  the baselines.
+- Frontend: the preview table has a **Lights · max kWh/day** column with an in-place
+  editor per aisle and a "Buffer for other loads" field above the table; a baseline above
+  the lights' max is flagged; the confirmation says how many aisles' lights are saved.
+
 ## Tests
 
-`wareApp/tests/test_aisle_lights.py` (15), `aisle-lights.component.spec.ts` (5).
+`wareApp/tests/test_aisle_lights.py` (15), `BaselineLightsTests` in `test_baseline_setup.py` (4),
+`aisle-lights.component.spec.ts` (5), 2 specs in `baseline-setup.component.spec.ts`.
 
 ## Not done
 

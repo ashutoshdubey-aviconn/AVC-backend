@@ -97,6 +97,8 @@ Headers: `Authorization: Token <key>` (from `/api/login/`), `Content-Type: appli
 | `overrides` | object `{leg_id: number}` | no | baseline per aisle the user changed |
 | `site_manager` | object `{name, contact, email}` | no | only non-empty fields are saved |
 | `operation_hours` | object `{hours, start, end}` | no | site NL operation hours (added 2026-11-26): `hours` 1-24, `start` / `end` `HH:MM` together, span = hours (may cross midnight); send it on preview too so the hourly column uses it. Empty fields on the screen = not sent (site keeps its hours); after Calculate the fields show the site's current hours |
+| `lights` | object `{leg_id: [{label, watt, count}]}` | no | light groups per aisle (added 2026-12-02): watt and count whole numbers (1-5,000 W, 1-100,000); `[]` removes an aisle's lights; aisles not sent keep theirs. Send on preview too: each aisle's `lights` (connected_kw, expected / max_daily_kwh) and a warning when the baseline is above the max. See [Lights and max units](LIGHTS_MAX_UNITS.md) |
+| `light_buffer_percent` | whole number 0-500 | no | buffer % for other loads on top of the lights (default 20 per site); the preview returns `light_buffer_percent: {current, new}` |
 | `apply` | bool | no | `false` (default) = preview; `true` = save |
 
 Preview:
