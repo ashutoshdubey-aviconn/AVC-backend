@@ -139,6 +139,14 @@ def run_mqtt_client1():
         except Exception:
             logger.exception("Failed to queue queue1 message from topic %s", msg.topic)
 
+    # New topics (types no listener handles) are only logged (2026-12-02, see new_topics.py).
+    try:
+        from wareApp.mqtt.new_topics import start_new_topic_watcher
+
+        start_new_topic_watcher()
+    except Exception:
+        logger.exception("Could not start the new topic watcher")
+
     return _run_isolated_mqtt_client(
         getattr(settings, "MQTT_QUEUE1_CLIENT_ID", "server_paho_client_1"),
         QUEUE_ONE_SUBSCRIPTIONS,

@@ -283,6 +283,7 @@ class GatewayTopicParserTests(SimpleTestCase):
             with self.assertRaises(ValueError):
                 request_remote_access(site_id, gateway_id, action, retry_count)
 
+    @override_settings(MQTT_NEW_TOPIC_WATCHER=False)   # own client; see test_queue_one_listener_starts_new_topic_watcher
     def test_consumers_subscribe_only_to_their_assigned_topics(self):
         queue_one_client = FakeMqttClient()
         queue_two_client = FakeMqttClient()
@@ -298,6 +299,13 @@ class GatewayTopicParserTests(SimpleTestCase):
         self.assertEqual(queue_one_client.subscription_qos, {1})
         self.assertEqual(queue_two_client.subscription_qos, {1})
 
+    def test_queue_one_listener_starts_new_topic_watcher(self):
+        with patch("wareApp.mqtt.new_topics.start_new_topic_watcher") as start, \
+                patch("wareApp.mqtt.consumers.mqtt.Client", side_effect=[FakeMqttClient()]):
+            consumers.run_mqtt_client1()
+        start.assert_called_once()
+
+    @override_settings(MQTT_NEW_TOPIC_WATCHER=False)   # own client; see test_queue_one_listener_starts_new_topic_watcher
     def test_consumers_retry_initial_broker_connection_with_bounded_backoff(self):
         queue_one_client = FakeMqttClient()
         queue_two_client = FakeMqttClient()

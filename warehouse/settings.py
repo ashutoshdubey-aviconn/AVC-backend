@@ -313,6 +313,9 @@ MQTT_BROKER_PORT = config("MQTT_BROKER_PORT", default=1883, cast=int)
 # Stable, unique client IDs: the persistent broker session is keyed on them.
 MQTT_QUEUE1_CLIENT_ID = config("MQTT_QUEUE1_CLIENT_ID", default="server_paho_client_1")
 MQTT_QUEUE2_CLIENT_ID = config("MQTT_QUEUE2_CLIENT_ID", default="server_paho_client_2")
+# Logs gateway topics no listener handles (wareApp/mqtt/new_topics.py); False turns it off.
+MQTT_NEW_TOPIC_WATCHER = config("MQTT_NEW_TOPIC_WATCHER", default=True, cast=bool)
+MQTT_NEW_TOPIC_CLIENT_ID = config("MQTT_NEW_TOPIC_CLIENT_ID", default="server_paho_new_topics")
 # Consumption packets already processed are skipped for this long (0 = off).
 # Packet tasks (process_mqtt_message, LoadData, per-type tasks) are acknowledged after processing
 # (acks_late). A database error that survives the in-place retries retries the task this many
