@@ -116,6 +116,29 @@ class StoreLimitsTests(Data):
         aisle_limits.store_for_site(self.site, today=today + timedelta(days=9))   # a week later: 40 -> 70
         self.assertEqual(self.reload(self.a).high_consumption_units, 70.0)
 
+    def test_zero_days_are_skipped(self):
+        # New baseline: 3 Nov is 0 (gateway off), so 1-8 Nov without 3 Nov is averaged.
+        self.days(self.a, [100, 100, 0, 100, 100, 100, 100, 100])
+        aisle_limits.store_for_site(self.site, today=date(2026, 11, 9))
+        a = self.reload(self.a)
+        self.assertEqual((a.normal_daily_kwh, a.limits_from, a.limits_to), (100.0, LIVE, date(2026, 11, 8)))
+        # Not enough days with use yet: waits (old rule meanwhile).
+        self.days(self.b, [40, 0, 0, 40, 40, 40, 40, 0])
+        aisle_limits.store_for_site(self.site, today=date(2026, 11, 9))
+        self.assertIsNone(self.reload(self.b).high_consumption_units)
+
+    def test_old_baseline_skips_zero_days_and_needs_at_least_5(self):
+        today = LIVE + timedelta(days=60)
+        start = today - timedelta(days=8)
+        self.days(self.a, [50, 50, 0, 0, 50, 50, 50, 0], start=start)   # 5 days with use
+        aisle_limits.store_for_site(self.site, today=today)
+        a = self.reload(self.a)
+        self.assertEqual((a.normal_daily_kwh, a.limits_from), (50.0, start))   # 50 + 50 % x 150 = 125
+        self.assertEqual(a.high_consumption_units, 125.0)
+        self.days(self.b, [30, 0, 30, 30, 0, 30], start=start)   # only 4 days with use
+        aisle_limits.store_for_site(self.site, today=today)
+        self.assertIsNone(self.reload(self.b).high_consumption_units)
+
     def test_no_saving_gives_the_baseline(self):
         self.assertEqual(aisle_limits.high_limit(120, 100, 50), 100)
         self.assertEqual(aisle_limits.high_limit(30, 100, 50), 65)

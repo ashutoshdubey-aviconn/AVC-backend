@@ -8,10 +8,11 @@
    than its baseline once our product runs (that is the saving); its normal use is the average of
    ``site.limits_sample_days`` (default 7) days:
 
-   * a new baseline (baseline date within the last FRESH_BASELINE_DAYS): the first days from the
-     baseline date (e.g. baseline 1 Nov -> 1-7 Nov), once all of them are complete;
-   * an older one: the last days with a stored daily total (within RECENT_LOOKBACK_DAYS),
-     worked out again every RECALC_EVERY_DAYS days;
+   * a new baseline (baseline date within the last FRESH_BASELINE_DAYS): the first days with use
+     from the baseline date (e.g. baseline 1 Nov -> 1-7 Nov; a 0 day is skipped and 8 Nov taken);
+   * an older one: the last days with use (within RECENT_LOOKBACK_DAYS; 5 or 6 are enough when
+     there are not 7), worked out again every RECALC_EVERY_DAYS days;
+   * days with 0 kWh never count (user decision 2026-12-03: they pull the average down);
    * High Consumption limit = normal + ``site.high_consumption_gap_percent`` % (default 50) of
      (baseline - normal). Example: baseline 100, normal 30 -> 30 + 50 % x 70 = 65. A normal at or
      above the baseline gives the baseline;
@@ -127,6 +128,11 @@ def normal_days(site, aisle, today=None):
     ``mode`` ("first" or "recent"), ``days`` ([(date, kWh)] or None while not enough data) and
     ``waiting_until`` (first mode). None without a baseline.
 
+    Only days with use (kWh > 0) count (user decision 2026-12-03): a 0 day (gateway or server
+    off) would pull the average down, so it is skipped and the next day after it (new baseline)
+    or the one before it (older baseline) is taken instead. An older baseline with only 5 or 6
+    such days in the lookback uses those (5-7 day average); fewer: no normal (old 75 % rule).
+
     Origin: Ashu
     """
     from wareApp.mqtt.services.baseline import baseline_info
@@ -138,25 +144,23 @@ def normal_days(site, aisle, today=None):
     baseline, _, start = info
     n = sample_days(site)
     rows = DailySiteReading.objects.filter(
-        associated_Site_id=aisle.site_id, leg_id=aisle.attached_leg_id, unit_consumption__isnull=False,
+        associated_Site_id=aisle.site_id, leg_id=aisle.attached_leg_id, unit_consumption__gt=0,
     )
     result = {"baseline": baseline, "baseline_from": start, "days": None, "waiting_until": None}
     if start >= today - timedelta(days=FRESH_BASELINE_DAYS):
         result["mode"] = "first"
-        last = start + timedelta(days=n - 1)
-        if last >= today:
-            result["waiting_until"] = last + timedelta(days=1)
+        if start + timedelta(days=n - 1) >= today:
+            result["waiting_until"] = start + timedelta(days=n)
             return result
-        values = dict(rows.filter(reading_for__gte=start, reading_for__lte=last)
-                      .values_list("reading_for", "unit_consumption"))
-        days = [(start + timedelta(days=i), values.get(start + timedelta(days=i))) for i in range(n)]
-        if all(v is not None for _, v in days):
+        days = list(rows.filter(reading_for__gte=start, reading_for__lt=today)
+                    .order_by("reading_for").values_list("reading_for", "unit_consumption")[:n])
+        if len(days) == n:
             result["days"] = days
         return result
     result["mode"] = "recent"
     days = list(rows.filter(reading_for__lt=today, reading_for__gte=today - timedelta(days=RECENT_LOOKBACK_DAYS))
                 .order_by("-reading_for").values_list("reading_for", "unit_consumption")[:n])
-    if len(days) == n:
+    if len(days) >= MIN_SAMPLE_DAYS:
         result["days"] = sorted(days)
     return result
 
