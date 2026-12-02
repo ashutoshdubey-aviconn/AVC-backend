@@ -13,8 +13,9 @@ Rules (decided 2026-10-20):
   It supersedes High Consumption for that day, so High covers 75-100 %.
   (Changed 2026-10-23: before, Bypassed fired only with the site value set.)
 * High Consumption (7): consumption >= the aisle's own limit
-  (``AisleGroup.high_consumption_units``: its first days after going live x
-  ``site.high_consumption_avg_percent`` %, or typed; wareApp/aisle_limits.py, 2026-12-02),
+  (``AisleGroup.high_consumption_units``: normal + ``site.high_consumption_gap_percent`` %
+  of (baseline - normal), normal = 7-day average after going live; or typed;
+  wareApp/aisle_limits.py, 2026-12-02 / 03),
   else >= ``site.high_consumption_units``, else >= baseline x
   ``site.high_consumption_baseline_percent`` (default 75 %).
 * Low Consumption (8): consumption < baseline x (1 - ``site.min_threshold_value`` %);
@@ -536,7 +537,7 @@ def _evaluate_daily_alarms(site, aisle_group, daily_reading):
         return (baseline * _high_percent(site) / 100, "baseline") if baseline else (None, None)
 
     def high_legacy():
-        """High Consumption limit: the aisle's own (post-live average x %, or typed; 2026-12-02),
+        """High Consumption limit: the aisle's own (normal + gap % of the saving, or typed; 2026-12-03),
         else the site's fixed units, else the automatic one.
 
         Origin: Ashu

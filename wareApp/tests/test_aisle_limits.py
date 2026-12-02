@@ -1,5 +1,6 @@
 """Aisle count, alarm limits after going live, the light buffer, alarmLimits/ and the automatic
-baseline's site settings (decided 2026-12-02)."""
+baseline's site settings (decided 2026-12-02; High limit rule changed 2026-12-03:
+normal + gap % of (baseline - normal))."""
 
 from datetime import date, timedelta
 from importlib import import_module
@@ -64,14 +65,15 @@ class AisleCountTests(Data):
 
 
 class StoreLimitsTests(Data):
-    def test_waits_until_the_days_are_complete_then_stores_avg_x_150(self):
-        self.days(self.a, [100, 110, 90, 100, 105, 95, 100])   # avg 100
+    def test_waits_until_the_first_days_are_complete_then_normal_plus_half_the_saving(self):
+        self.days(self.a, [100, 110, 90, 100, 105, 95, 100])   # avg 100, baseline 200 -> 100 + 50 % x 100
         summary = aisle_limits.store_for_site(self.site, today=date(2026, 11, 7))   # 7 Nov not complete
         self.assertEqual(summary["stored"], [])
-        self.assertIn("HB-LDB1 (from 01 Nov)", summary["waiting"])
+        self.assertIn("HB-LDB1", summary["waiting"])
         aisle_limits.store_for_site(self.site, today=TODAY)
         a = self.reload(self.a)
-        self.assertEqual((a.normal_daily_kwh, a.high_consumption_units, a.limits_from), (100.0, 150.0, LIVE))
+        self.assertEqual((a.normal_daily_kwh, a.high_consumption_units, a.limits_from, a.limits_to, a.limits_baseline),
+                         (100.0, 150.0, LIVE, date(2026, 11, 7), 200.0))
         self.assertIsNone(self.reload(self.b).high_consumption_units)   # no readings: waits
 
     def test_typed_limit_is_kept_and_new_baseline_recalculates(self):
@@ -80,21 +82,50 @@ class StoreLimitsTests(Data):
         self.days(self.b, [40] * 7)
         aisle_limits.store_for_site(self.site, today=TODAY)
         self.assertEqual(self.reload(self.b).high_consumption_units, 55)
-        # A new baseline from 1 Dec: the job works the limit out again from 1-7 Dec.
+        # A new baseline from 1 Dec: the old limit is cleared (old 75 % rule meanwhile), then worked
+        # out again from 1-7 Dec.
         SiteBaseline.objects.filter(leg_id=self.a.attached_leg_id).update(baseline_to=date(2026, 11, 30))
         SiteBaseline.objects.create(associated_site_id=self.site, leg_id=self.a.attached_leg_id,
                                     baseline_value=180.0, working_hours=24, baseline_from=date(2026, 12, 1))
         cache.clear()
+        summary = aisle_limits.store_for_site(self.site, today=date(2026, 12, 3))
+        self.assertEqual(summary["cleared"], ["HB-LDB1"])
+        self.assertIsNone(self.reload(self.a).high_consumption_units)
         self.days(self.a, [80] * 7, start=date(2026, 12, 1))
         aisle_limits.store_for_site(self.site, today=date(2026, 12, 9))
         a = self.reload(self.a)
-        self.assertEqual((a.high_consumption_units, a.limits_from), (120.0, date(2026, 12, 1)))
+        self.assertEqual((a.high_consumption_units, a.limits_from), (130.0, date(2026, 12, 1)))   # 80 + 50 % x 100
+        self.assertEqual(self.reload(self.b).high_consumption_units, 55)
+
+    def test_old_baseline_uses_the_last_7_days_and_again_every_week(self):
+        today = LIVE + timedelta(days=60)   # baseline 60 days old
+        self.days(self.a, [999] * 3 + [60] * 7, start=today - timedelta(days=10))   # last 7: 60 each
+        aisle_limits.store_for_site(self.site, today=today)
+        a = self.reload(self.a)
+        self.assertEqual((a.normal_daily_kwh, a.high_consumption_units, a.limits_to), (60.0, 130.0, today - timedelta(days=1)))
+        # User's example: baseline 100, normal 30 -> 65.
+        SiteBaseline.objects.filter(leg_id=self.a.attached_leg_id).update(baseline_value=100.0)
+        cache.clear()
+        DailySiteReading.objects.filter(leg_id=self.a.attached_leg_id).update(unit_consumption=30)
+        aisle_limits.store_for_site(self.site, today=today + timedelta(days=1))   # new baseline value: at once
+        self.assertEqual(self.reload(self.a).high_consumption_units, 65.0)
+        self.days(self.a, [40] * 3, start=today)
+        aisle_limits.store_for_site(self.site, today=today + timedelta(days=3))   # within the week: kept
+        self.assertEqual(self.reload(self.a).high_consumption_units, 65.0)
+        self.days(self.a, [40] * 6, start=today + timedelta(days=3))
+        aisle_limits.store_for_site(self.site, today=today + timedelta(days=9))   # a week later: 40 -> 70
+        self.assertEqual(self.reload(self.a).high_consumption_units, 70.0)
+
+    def test_no_saving_gives_the_baseline(self):
+        self.assertEqual(aisle_limits.high_limit(120, 100, 50), 100)
+        self.assertEqual(aisle_limits.high_limit(30, 100, 50), 65)
+        self.assertEqual(aisle_limits.high_limit(30, 100, 0), 30)
 
     def test_site_settings_days_and_percent(self):
-        Site.objects.filter(pk=self.site.pk).update(limits_sample_days=5, high_consumption_avg_percent=125)
+        Site.objects.filter(pk=self.site.pk).update(limits_sample_days=5, high_consumption_gap_percent=25)
         self.days(self.a, [100, 100, 100, 100, 100, 999, 999])   # only 1-5 Nov count
         aisle_limits.store_for_site(Site.objects.get(pk=self.site.pk), today=date(2026, 11, 6))
-        self.assertEqual(self.reload(self.a).high_consumption_units, 125.0)
+        self.assertEqual(self.reload(self.a).high_consumption_units, 125.0)   # 100 + 25 % x 100
 
     def test_light_buffer_just_enough_plus_10_unless_typed(self):
         AisleLight.objects.create(aisle=self.a, watt=100, count=50)   # 5 kW x 24 h = 120 kWh
@@ -149,8 +180,8 @@ class AlarmLimitsApiTests(Data):
         a = self.rows(body)["HB-LDB1"]
         self.assertEqual((a["normal_daily_kwh"], a["high_consumption_units"], a["bypass_units"], a["state"]),
                          (100.0, 150.0, 200.0, "worked out"))
-        self.assertEqual((a["sample_from"], a["sample_to"]), ("2026/11/01", "2026/11/07"))
-        self.assertEqual(body["settings"], {"limits_sample_days": 7, "high_consumption_avg_percent": 150.0,
+        self.assertEqual((a["normal_from"], a["normal_to"]), ("2026/11/01", "2026/11/07"))
+        self.assertEqual(body["settings"], {"limits_sample_days": 7, "high_consumption_gap_percent": 50.0,
                                             "light_buffer_percent": 20.0, "light_buffer_manual": False})
         body = self.client.post(self.URL, {"site_id": self.site.id, "aisle_id": self.a.id,
                                            "high_consumption_units": 175}, format="json").json()
@@ -163,8 +194,8 @@ class AlarmLimitsApiTests(Data):
 
     def test_settings_and_buffer_auto(self):
         body = self.client.post(self.URL, {"site_id": self.site.id, "settings": {
-            "limits_sample_days": 5, "high_consumption_avg_percent": 140}}, format="json").json()
-        self.assertEqual((body["settings"]["limits_sample_days"], body["settings"]["high_consumption_avg_percent"]), (5, 140.0))
+            "limits_sample_days": 5, "high_consumption_gap_percent": 40}}, format="json").json()
+        self.assertEqual((body["settings"]["limits_sample_days"], body["settings"]["high_consumption_gap_percent"]), (5, 40.0))
         Site.objects.filter(pk=self.site.pk).update(light_buffer_manual=True)
         self.client.post(self.URL, {"site_id": self.site.id, "light_buffer_auto": True}, format="json")
         self.assertFalse(self.reload(self.site).light_buffer_manual)
@@ -173,7 +204,7 @@ class AlarmLimitsApiTests(Data):
         for payload, text in [
             ({"site_id": 999999, "recalculate": True}, "valid site_id"),
             ({"site_id": self.site.id, "settings": {"limits_sample_days": 9}}, "limits_sample_days"),
-            ({"site_id": self.site.id, "settings": {"high_consumption_avg_percent": 50}}, "high_consumption_avg_percent"),
+            ({"site_id": self.site.id, "settings": {"high_consumption_gap_percent": 150}}, "high_consumption_gap_percent"),
             ({"site_id": self.site.id, "aisle_id": 999999, "high_consumption_units": 5}, "not an aisle"),
             ({"site_id": self.site.id, "aisle_id": self.a.id, "high_consumption_units": "x"}, "number"),
             ({"site_id": self.site.id}, "Give settings"),

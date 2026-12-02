@@ -1,12 +1,13 @@
 """Consumption alarm limits of a site's aisles, worked out after going live (Super_Admin only;
-decided 2026-12-02; see wareApp/aisle_limits.py).
+decided 2026-12-02, rule changed 2026-12-03; see wareApp/aisle_limits.py).
 
 GET  /api/alarmLimits/?site_id=200
-     -> site settings (days averaged, High %, light buffer and whether it was typed) and every aisle
-        shown under the site: baseline and its date, the days averaged, normal use, High limit,
-        Bypassed limit (= baseline), whether the limit was typed, and its state.
+     -> site settings (days averaged, gap %, light buffer and whether it was typed) and every aisle
+        shown under the site: baseline and its date, which days give its normal ("first" days after
+        a new baseline or the "recent" days), the days averaged, normal use, High limit (normal +
+        gap % of (baseline - normal)), Bypassed limit (= baseline), whether it was typed, its state.
 POST /api/alarmLimits/ with site_id and one of:
-     {"settings": {"limits_sample_days": 7, "high_consumption_avg_percent": 150}}
+     {"settings": {"limits_sample_days": 7, "high_consumption_gap_percent": 50}}
      {"aisle_id": 1259, "high_consumption_units": 320}   typed limit (kept by the daily job)
      {"aisle_id": 1259, "auto": true}                     back to the worked-out limit
      {"light_buffer_auto": true}                          the daily job sets the buffer again
@@ -14,7 +15,7 @@ POST /api/alarmLimits/ with site_id and one of:
 """
 
 import logging
-from datetime import date, timedelta
+from datetime import date
 
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -23,7 +24,6 @@ from rest_framework.views import APIView
 
 from wareApp import aisle_limits, light_capacity
 from wareApp.models import AisleGroup, Site
-from wareApp.mqtt.services.baseline import baseline_info
 
 __all__ = ["AlarmLimitsApi"]
 
@@ -87,17 +87,21 @@ class AlarmLimitsApi(APIView):
         n = aisle_limits.sample_days(site)
         rows = []
         for aisle in AisleGroup.objects.filter(aisle_limits.shown_aisles_q(site.id)).select_related("site").order_by("id"):
-            info = baseline_info(aisle.site_id, aisle.attached_leg_id, today)
-            baseline, start = (info[0], info[2]) if info else (None, None)
-            last = start + timedelta(days=n - 1) if start else None
-            if start is None:
+            window = aisle_limits.normal_days(site, aisle, today)
+            baseline = window["baseline"] if window else None
+            start = window["baseline_from"] if window else None
+            same = (window is not None and aisle.limits_baseline is not None
+                    and abs(aisle.limits_baseline - baseline) < 1e-9)
+            if window is None:
                 state = "no baseline"
             elif aisle.limits_manual:
                 state = "typed"
-            elif aisle.limits_from == start and aisle.high_consumption_units:
+            elif same and aisle.high_consumption_units is not None:
                 state = "worked out"
-            elif last >= today:
-                state = f"waiting until {last + timedelta(days=1):%d %b}"
+            elif window["waiting_until"]:
+                state = f"waiting until {window['waiting_until']:%d %b}"
+            elif window["days"] is None:
+                state = f"waiting for {n} days with data"
             else:
                 state = "not worked out yet"
             rows.append({
@@ -107,8 +111,9 @@ class AlarmLimitsApi(APIView):
                 "is_active": aisle.is_active,
                 "baseline": _round(baseline),
                 "baseline_from": None if start is None else f"{start:%Y/%m/%d}",
-                "sample_from": None if start is None else f"{start:%Y/%m/%d}",
-                "sample_to": None if last is None else f"{last:%Y/%m/%d}",
+                "normal_from": None if aisle.limits_from is None else f"{aisle.limits_from:%Y/%m/%d}",
+                "normal_to": None if aisle.limits_to is None else f"{aisle.limits_to:%Y/%m/%d}",
+                "normal_days": None if window is None else window["mode"],
                 "normal_daily_kwh": _round(aisle.normal_daily_kwh),
                 "high_consumption_units": _round(aisle.high_consumption_units),
                 "bypass_units": _round(baseline),
@@ -121,7 +126,7 @@ class AlarmLimitsApi(APIView):
             "site_name": site.site_name,
             "settings": {
                 "limits_sample_days": n,
-                "high_consumption_avg_percent": aisle_limits.high_percent(site),
+                "high_consumption_gap_percent": aisle_limits.gap_percent(site),
                 "light_buffer_percent": light_capacity.buffer_percent(site),
                 "light_buffer_manual": bool(site.light_buffer_manual),
             },
@@ -165,7 +170,7 @@ class AlarmLimitsApi(APIView):
         if "settings" in data:
             settings = data.get("settings") or {}
             if not isinstance(settings, dict):
-                raise ValueError("settings must be {limits_sample_days, high_consumption_avg_percent}.")
+                raise ValueError("settings must be {limits_sample_days, high_consumption_gap_percent}.")
             fields = {}
             if "limits_sample_days" in settings:
                 days = _number(settings["limits_sample_days"], "limits_sample_days",
@@ -173,9 +178,9 @@ class AlarmLimitsApi(APIView):
                 if days != int(days):
                     raise ValueError("limits_sample_days must be a whole number.")
                 fields["limits_sample_days"] = int(days)
-            if "high_consumption_avg_percent" in settings:
-                fields["high_consumption_avg_percent"] = _number(
-                    settings["high_consumption_avg_percent"], "high_consumption_avg_percent", 100, 1000)
+            if "high_consumption_gap_percent" in settings:
+                fields["high_consumption_gap_percent"] = _number(
+                    settings["high_consumption_gap_percent"], "high_consumption_gap_percent", 0, 100)
             if not fields:
                 raise ValueError("Nothing to change in settings.")
             Site.objects.filter(id=site.id).update(**fields)
@@ -187,7 +192,7 @@ class AlarmLimitsApi(APIView):
             if aisle is None:
                 raise ValueError("aisle_id is not an aisle of this site.")
             if data.get("auto"):
-                AisleGroup.objects.filter(id=aisle.id).update(limits_manual=False, limits_from=None)
+                AisleGroup.objects.filter(id=aisle.id).update(limits_manual=False, limits_baseline=None)
                 aisle_limits.store_for_site(site, force=False)
                 return f"{aisle.aisleGroupName}: limit worked out automatically again."
             units = _number(data.get("high_consumption_units"), "high_consumption_units", 0.01, 1_000_000)
