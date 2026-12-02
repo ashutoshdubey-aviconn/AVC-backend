@@ -50,6 +50,12 @@ class ApiAccessTests(TestCase):
         for url in ("/api/siteConsumptionPingsMosquitto/", "/api/siteCeleryPings/", "/api/dgFuelAlerts/"):
             self.assertEqual(self.client_for(self.cust).post(url, {}, format="json").status_code, 403, url)
             self.assertNotIn(self.client_for(self.admin).post(url, {}, format="json").status_code, (401, 403), url)
+        # Real token header (force_authenticate would skip a view's own authentication settings).
+        from rest_framework.authtoken.models import Token
+        token = Token.objects.create(user=self.admin).key
+        for url in ("/api/siteConsumptionPingsMosquitto/", "/api/siteCeleryPings/", "/api/dgFuelAlerts/"):
+            code = APIClient().post(url, {}, format="json", HTTP_AUTHORIZATION=f"Token {token}").status_code
+            self.assertNotIn(code, (401, 403), url)
 
     @override_settings(PROVISIONING_API_KEY="test-provisioning-key")
     def test_provisioning_needs_super_admin_or_the_key(self):

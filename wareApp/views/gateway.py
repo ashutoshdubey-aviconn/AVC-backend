@@ -115,7 +115,6 @@ class SiteCeleryPingApi(APIView):
     Origin: Ashu
     """
     permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
-    authentication_classes = []
 
     @entryExit
     def post(self, request):
