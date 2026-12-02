@@ -43,7 +43,7 @@ class CreateCustomerUsingProvisioning(APIView):
     User. Takes customer_contact, customer_email, customer_name. Returns error, msg, status,
     user_id.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -52,7 +52,7 @@ class CreateCustomerUsingProvisioning(APIView):
         """POST /api/createCustomer/. Request fields: customer_contact, customer_email, customer_name.
         Response keys: error, msg, status, user_id.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         try:
@@ -123,7 +123,7 @@ class FetchAllSitesForProvisoning(APIView):
     """API view for /api/allSitesList/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads Site. Returns data,
     status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -131,7 +131,7 @@ class FetchAllSitesForProvisoning(APIView):
     def get(self, request):
         """GET /api/allSitesList/. No request fields. Response keys: data, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         all_sites = Site.objects.all()
         site_list = []
@@ -204,7 +204,7 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
     HomeGatewayId. Reads Site. Takes home_gateway_name, monitoring_port, rssh_port, site_id. Returns
     error, msg, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -213,7 +213,7 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
         """POST /api/createHomeGatewayId/. Request fields: home_gateway_name, monitoring_port,
         rssh_port, site_id. Response keys: error, msg, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         try:
             data = request.data
@@ -249,7 +249,7 @@ class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
     """API view for /api/fetchAisleGroups/ (POST; Super Admin login or provisioning key (2026-12-03)). Reads AisleGroup. Takes
     site_id. Returns data, error, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -257,7 +257,7 @@ class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
     def post(self, request):
         """POST /api/fetchAisleGroups/. Request fields: site_id. Response keys: data, error, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         try:
             data = request.data
@@ -272,14 +272,14 @@ class FetchHGID(APIView):
     """API view for /api/fetchHomeGatewayId/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads HomeGatewayId.
     Takes site_id. Returns msg, status.
 
-    Origin: Ashu
+    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def get(self, request):
         """GET /api/fetchHomeGatewayId/. Request fields: site_id. Response keys: msg, status.
 
-        Origin: Ashu
+        Origin: main
         """
         try:
             site_id = request.query_params.get("site_id")

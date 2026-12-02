@@ -114,14 +114,14 @@ class SubmeteringMonthlyBarChart(APIView):
     DailySiteReading, HourlySiteReading, Site. Takes from_date, site_id, till_date, user_type.
     Returns Data, Dates, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         t1 = time.time()
         # print("initial time : ", t1)
@@ -284,7 +284,7 @@ class SubMeteringMonthlyTrendApi(APIView):
     DailySiteReading, Site. Takes site_id. Returns months, msg, result, unit_consumed_avg_data,
     unit_consumed_data.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -293,7 +293,7 @@ class SubMeteringMonthlyTrendApi(APIView):
         """POST /api/subMeteringMonthlyTrend/. Request fields: site_id. Response keys: months, msg,
         result, unit_consumed_avg_data, unit_consumed_data.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -535,14 +535,14 @@ class SubmeteringHourlyBarChart(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes date, site_id. Returns Data, Hours, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: Data, Hours,
         result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         # return Response({"status":201, "msg":"testing","data":data})
@@ -644,14 +644,14 @@ class SubmeteringHourlyBarChartNew(APIView):
     """API view for /api/submeteringHourlyData/ (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes date, site_id. Returns Data, Hours, result.
 
-    Origin: Ashu
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/submeteringHourlyData/. Request fields: date, site_id. Response keys: Data, Hours,
         result.
 
-        Origin: Ashu
+        Origin: main
         """
         start_time = datetime.now()
         from collections import defaultdict
@@ -745,7 +745,7 @@ class NewSubMeteringMonthlyTrendApi(APIView):
     AisleGroup, DailySiteReading, Site. Takes site_id, user_type. Returns months, result,
     unit_consumed_avg_data, unit_consumed_data.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -754,7 +754,7 @@ class NewSubMeteringMonthlyTrendApi(APIView):
         """POST /api/newSubMeteringMonthlyTrend/. Request fields: site_id, user_type. Response keys:
         months, result, unit_consumed_avg_data, unit_consumed_data.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         import calendar
 

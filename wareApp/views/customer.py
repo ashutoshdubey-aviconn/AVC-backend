@@ -28,7 +28,7 @@ from wareApp.utility import entryExit, logger
 class CustomerView(APIView):
     """API view for /api/customer/ (GET; Login required (2026-12-03)). Reads CustomerInfo. Returns data.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [IsAuthenticated]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -37,7 +37,7 @@ class CustomerView(APIView):
         """GET /api/customer/. No request fields. Response keys: data. A customer user (types 4 / 5)
         gets only their own record (2026-12-03: it listed every customer, open to anyone).
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         customer = CustomerInfo.objects.all()
         if hides_hidden_sites(request.user):
@@ -52,14 +52,14 @@ class CustomerTotalConsumption(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads HourlySiteReading, Site.
     Takes id. Returns alarms, totalConsumption, totalEnergySavings, totalPercentageSavings.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request, *args):
         """POST (view not wired to any URL). Request fields: id. Response keys: alarms,
         totalConsumption, totalEnergySavings, totalPercentageSavings.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data", data)
@@ -112,13 +112,13 @@ class CustomerMonthlyGraphicalData(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads HourlySiteReading, Site.
     Takes id. Returns data, date.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: id. Response keys: data, date.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s", data)
@@ -161,13 +161,13 @@ class CustomerAllSiteInfo(APIView):
     """API view for /api/getCustomerSites/ (POST; Login required (default)). Reads CustomerSiteManager,
     Site, Token, User. Takes id. Returns msg, result, site, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/getCustomerSites/. Request fields: id. Response keys: msg, result, site, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         user_id = data.get("id")
@@ -201,14 +201,14 @@ class CustomerSnapshotApiOld(APIView):
     AlarmNotifications, DailySiteReading, Site. Takes id, user_type. Returns alarms,
     energy_consumed, percentage_saved, result, saved_energy.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: id, user_type. Response keys: alarms,
         energy_consumed, percentage_saved, result, saved_energy.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data%%%%%%%%%%% :", data)
@@ -287,14 +287,14 @@ class CustomerSnapshotApi(APIView):
     user_type. Returns alarms, carbon_saved, energy_consumed, percentage_saved, result,
     saved_energy.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/customerSnapShotEnergySavingApi/. Request fields: id, user_type. Response keys:
         alarms, carbon_saved, energy_consumed, percentage_saved, result, saved_energy.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data%%%%%%%%%%% :", data)
@@ -405,13 +405,13 @@ class ParticularCustomerInfo(APIView):
     """API view for /api/customer-details (POST; Login required (default)). Reads CustomerInfo, User.
     Takes id. Returns data, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/customer-details. Request fields: id. Response keys: data, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data in particular customer :", data)
@@ -429,14 +429,14 @@ class TotalAlarmsOnCustomerPageTabularForm(APIView):
     to read user_level=4 rows that nothing writes any more, so it was always
     empty (fixed 2026-11-06).
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
 
     @entryExit
     def post(self, request):
         """POST /api/alarmListOnCustomerPage/. Request fields: id. Response keys: data, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         user = User.objects.get(id=request.data.get("id", ""))
         counts = defaultdict(lambda: defaultdict(int))
@@ -465,7 +465,7 @@ class TotalAlarmsTypeCountOnCustomerPage(APIView):
     (same keys as before; it used to read rows that nothing writes, fixed
     2026-11-06).
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
 
     @entryExit
@@ -473,7 +473,7 @@ class TotalAlarmsTypeCountOnCustomerPage(APIView):
         """POST /api/getCustAlarmGraph/. Request fields: id. Response keys: Data, alarm_name_list,
         result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         user = User.objects.get(id=request.data.get("id", ""))
         names = dict(AlarmNotifications.alarm_type)

@@ -31,7 +31,7 @@ class ParticularSiteSnapshotEnergySavingApi(APIView):
     carbon_emission_saved, energy_consumed, live_date, percentage_saved, previous_date, result,
     saved_energy, site_live_date.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
@@ -39,7 +39,7 @@ class ParticularSiteSnapshotEnergySavingApi(APIView):
         carbon_emission_saved, energy_consumed, live_date, percentage_saved, previous_date, result,
         saved_energy, site_live_date.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         # print("data of site snapshot", data)
@@ -187,14 +187,14 @@ class EnergySavingMonthlyBarChartOld(APIView):
     DailySiteReading, HourlySiteReading, Site, SiteBaseline. Takes from_date, site_id, till_date,
     user_type. Returns Data, Dates, SavingData, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, SavingData, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         t1 = time.time()
         data = request.data
@@ -458,7 +458,7 @@ class EnergySavingMonthlyTrendApi(APIView):
     """API view for /api/savingMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id, user_type. Returns error.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -466,7 +466,7 @@ class EnergySavingMonthlyTrendApi(APIView):
     def post(self, request):
         """POST /api/savingMonthlyTrend/. Request fields: site_id, user_type. Response keys: error.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         import hashlib
 
@@ -536,7 +536,7 @@ class EnergySavingMonthlyTrendApi(APIView):
         def month_bounds(reference_date):
             """First day of the month and of the next month.
 
-            Origin: Ashu
+            Origin: main
             """
             month_start = reference_date.replace(day=1).date()
             if reference_date.month == 12:
@@ -646,13 +646,13 @@ class EnergySavingMonthlyTrendExcelDownload(APIView):
     file download. Reads AisleGroup, DailySiteReading, Site. Takes from_month, site_id, to_month,
     user_type. Returns data, msg, status.
 
-    Origin: Ashu
+    Origin: main
     """
     def post(self, request):
         """POST /api/savingMonthlyTrendExcel/. Request fields: from_month, site_id, to_month,
         user_type. Response keys: data, msg, status.
 
-        Origin: Ashu
+        Origin: main
         """
         data = request.data
         try:
@@ -881,14 +881,14 @@ class NewEnergySavingMonthlyTrendApi(APIView):
     DailySiteReading, Site. Takes site_id, user_type. Returns carbon_saved, energyConsumed,
     energySaved, months, msg, percentageSaved, result, status.
 
-    Origin: Ashu
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/NewMonthlyTrendAPi/. Request fields: site_id, user_type. Response keys:
         carbon_saved, energyConsumed, energySaved, months, msg, percentageSaved, result, status.
 
-        Origin: Ashu
+        Origin: main
         """
         try:
             from django.core.cache import cache
@@ -1054,14 +1054,14 @@ class EnergySavingsHourlyBarChartOld(APIView):
     DailySiteReading, HourlySiteReading, Site, SiteBaseline. Takes date, site_id. Returns Data,
     Hours, SavingData, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: Data, Hours,
         SavingData, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -1233,7 +1233,7 @@ class EnergySavingsHourlyBarChart(APIView):
     DailySiteReading, HourlySiteReading, Site, SiteBaseline. Takes date, site_id. Returns Data,
     Hours, SavingData, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -1242,7 +1242,7 @@ class EnergySavingsHourlyBarChart(APIView):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: Data, Hours,
         SavingData, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -1331,7 +1331,7 @@ class EnergySavingsHourlyBarChartV2(APIView):
     DailySiteReading, HourlySiteReading, Site, SiteBaseline. Takes date, site_id. Returns Data,
     Hours, SavingData, msg, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -1339,7 +1339,7 @@ class EnergySavingsHourlyBarChartV2(APIView):
         """POST /api/hourlySavingData/. Request fields: date, site_id. Response keys: Data, Hours,
         SavingData, msg, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -1454,7 +1454,7 @@ class DownloadExcel(APIView):
     """API view, not wired to any URL (POST; Open: no login (AllowAny)). Builds an Excel / file
     download. Reads AisleGroup, DailySiteReading. Takes end_date, from_date, site_id, user_type.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -1462,7 +1462,7 @@ class DownloadExcel(APIView):
         """POST (view not wired to any URL). Request fields: end_date, from_date, site_id, user_type.
         Response keys: built in code (not a fixed dict).
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data", data)
@@ -1526,7 +1526,7 @@ class EnergySavingMonthlyBarChartbackup(APIView):
     DailySiteReading, Site, SiteBaseline. Takes from_date, site_id, till_date, user_type. Returns
     Data, Dates, SavingData, a, dates, msg, result, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -1535,7 +1535,7 @@ class EnergySavingMonthlyBarChartbackup(APIView):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, SavingData, a, dates, msg, result, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         t1 = time.time()
         data = request.data
@@ -1777,7 +1777,7 @@ class EnergySavingMonthlyBarChart(APIView):
     DailySiteReading, Site, SiteBaseline. Takes from_date, site_id, till_date, user_type. Returns
     Data, Dates, SavingData, a, dates, msg, result, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -1786,7 +1786,7 @@ class EnergySavingMonthlyBarChart(APIView):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, SavingData, a, dates, msg, result, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         t1 = time.time()
         data = request.data
@@ -2032,7 +2032,7 @@ class EnergySavingMonthlyBarChart_new(APIView):
     """API view for /api/savingMonthly/, /api/dailyData_test/, /api/monthly/data/test (POST; Login required; customer users only their own sites (2026-12-03); no rate limit). Reads AisleGroup, DailySiteReading, Site, SiteBaseline. Takes
     from_date, site_id, till_date, user_type. Returns Data, Dates, SavingData, msg, result, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
     throttle_classes = []
@@ -2043,7 +2043,7 @@ class EnergySavingMonthlyBarChart_new(APIView):
         from_date, site_id, till_date, user_type. Response keys: Data, Dates, SavingData, msg,
         result, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = int(data.get("site_id", 0))
@@ -2252,7 +2252,7 @@ class EnergySavingMonthlyBarChartTestVB(APIView):
     DailySiteReading, Site, SiteBaseline. Takes from_date, site_id, till_date, user_type. Returns
     Data, Dates, SavingData, msg, result, status.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -2260,7 +2260,7 @@ class EnergySavingMonthlyBarChartTestVB(APIView):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, SavingData, msg, result, status.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = int(data.get("site_id", 0))
@@ -2356,7 +2356,7 @@ class EnergySavingsHourlyExcelDownloadVB(APIView):
     SiteBaseline. Takes date, end_date, from, from_date, site_id, till_date, to, to_date. Returns
     msg, result.
 
-    Origin: Ashu
+    Origin: main
     """
     permission_classes = [IsAuthenticated]
     throttle_classes = []
@@ -2365,7 +2365,7 @@ class EnergySavingsHourlyExcelDownloadVB(APIView):
         """GET /api/hourly/data/excel/V1. Request fields: date, end_date, from, from_date, site_id,
         till_date, to, to_date. Response keys: msg, result.
 
-        Origin: Ashu
+        Origin: main
         """
         import re
         from datetime import date
@@ -2470,7 +2470,7 @@ class EnergySavingsHourlyExcelDownloadVB(APIView):
             def parse_date(d_str):
                 """Parses a date as YYYY/MM/DD, YYYY-MM-DD or DD-Mon-YYYY; ValueError otherwise.
 
-                Origin: Ashu
+                Origin: main
                 """
                 for fmt in ("%Y/%m/%d", "%Y-%m-%d", "%d-%b-%Y"):
                     try:
@@ -2586,7 +2586,7 @@ class EnergySavingsHourlyExcelDownloadVB(APIView):
             def get_daily_baseline_for_date(d):
                 """Site's total daily baseline in force on a day (0 when the site is not live).
 
-                Origin: Ashu
+                Origin: main
                 """
                 if not site.is_live:
                     return 0.0
@@ -2745,7 +2745,7 @@ class EnergySavingsHourlyExcelDownloadVB(APIView):
         """POST /api/hourly/data/excel/V1. Request fields: date, end_date, from, from_date, site_id,
         till_date, to, to_date. Response keys: msg, result.
 
-        Origin: Ashu
+        Origin: main
         """
         return self.get(request)
 
@@ -2754,7 +2754,7 @@ class EnergySavingsHourlyBarChartVB(APIView):
     """
     This API is used to get the hourly energy consumption data for a site on a given date. (For Savings Only)
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
 
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
@@ -2763,7 +2763,7 @@ class EnergySavingsHourlyBarChartVB(APIView):
         """POST /api/hourly/data/test. Request fields: date, site_id. Response keys: Data, Hours,
         SavingData, msg, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -2887,7 +2887,7 @@ class DownloadExcelVB(APIView):
     download. Reads AisleGroup, DailySiteReading, SiteBaseline. Takes end_date, from_date, site_id,
     user_type. Returns message.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -2895,7 +2895,7 @@ class DownloadExcelVB(APIView):
         """POST /api/download/excel/test. Request fields: end_date, from_date, site_id, user_type.
         Response keys: message.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         try:
             data = request.data
@@ -2999,7 +2999,7 @@ class ParticularSiteSnapshotEnergySavingApiVB(APIView):
     alarms, carbon_emission_saved, energy_consumed, live_date, percentage_saved, previous_date,
     result, saved_energy, site_live_date.
 
-    Origin: Ashu
+    Origin: main
     """
     @entryExit
     def post(self, request):
@@ -3007,7 +3007,7 @@ class ParticularSiteSnapshotEnergySavingApiVB(APIView):
         alarms, carbon_emission_saved, energy_consumed, live_date, percentage_saved, previous_date,
         result, saved_energy, site_live_date.
 
-        Origin: Ashu
+        Origin: main
         """
         data = request.data
         # print("data of site snapshot", data)

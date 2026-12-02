@@ -97,13 +97,13 @@ class avgDataApi(APIView):
     Site. Takes from_date, siteId, site_id, till_date. Returns energyConsumed, error, status,
     totalDays, value.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     def post(self, request):
         """POST /api/avgData/. Request fields: from_date, siteId, site_id, till_date. Response keys:
         energyConsumed, error, status, totalDays, value.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data%%%%%%", data)

@@ -32,13 +32,13 @@ class BaselineHistory(APIView):
     """API view for /api/baselineHistory/ (POST; Login required (default)). Reads AisleGroup,
     SiteBaseline. Takes site_id. Returns Data, Dates, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/baselineHistory/. Request fields: site_id. Response keys: Data, Dates, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "baseline history data", data)
@@ -76,13 +76,13 @@ class BaselineData(APIView):
     """API view for /api/fetchBaseline/ (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading. Takes date, site_id. Returns data, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fetchBaseline/. Request fields: date, site_id. Response keys: data, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data", data)
@@ -119,14 +119,14 @@ class SavingBaselineData(APIView):
     SiteBaseline. Reads AisleGroup, Site. Takes baselineValue, date, legId, siteId. Returns msg,
     result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/saveBaseline/. Request fields: baselineValue, date, legId, siteId. Response keys:
         msg, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data of saving baseline", data)

@@ -47,7 +47,7 @@ class LoginApi(APIView):
     """API view for /api/login/ (POST; Open: no login (AllowAny); rate limit [AnonRateThrottle]). Saves
     to Token. Reads User. Returns token, user.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -57,7 +57,7 @@ class LoginApi(APIView):
     def post(self, request):
         """POST /api/login/. No request fields. Response keys: token, user.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -72,7 +72,7 @@ class ValidatedToken(APIView):
     """API view for /api/validateToken/ (POST; Open: no login (AllowAny)). Reads Token. Takes token.
     Returns error, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     permission_classes = [AllowAny]
 
@@ -80,7 +80,7 @@ class ValidatedToken(APIView):
     def post(self, request):
         """POST /api/validateToken/. Request fields: token. Response keys: error, result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         token = data.get("token", "")
@@ -109,7 +109,7 @@ class ForgetPassword(APIView):
     """API view for /api/forgot/ (POST; Open: no login (AllowAny); rate limit [AnonRateThrottle,
     ScopedRateThrottle]). Reads User. Takes Username, email, mobile. Returns error, msg, result.
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -121,7 +121,7 @@ class ForgetPassword(APIView):
         """POST /api/forgot/. Request fields: Username, email, mobile. Response keys: error, msg,
         result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         username = data.get("Username", "")
@@ -168,7 +168,7 @@ class ResetPasswordApi(APIView):
     match exactly one user (optionally the given ``username``). Attempts are
     rate limited per client (``password_reset`` throttle scope).
 
-    Origin: Ashu (changed from main)
+    Origin: main
     """
 
     authentication_classes = []
@@ -181,7 +181,7 @@ class ResetPasswordApi(APIView):
         """POST /api/reset/. Request fields: Username, newpassword, otp, username. Response keys: msg,
         result.
 
-        Origin: Ashu (changed from main)
+        Origin: main
         """
         data = request.data
         otp = str(data.get("otp", "")).strip()
