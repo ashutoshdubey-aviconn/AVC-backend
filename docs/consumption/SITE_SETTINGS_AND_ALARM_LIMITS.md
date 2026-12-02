@@ -18,28 +18,36 @@ only; main not deployed (main rollout is the colleague's).
 
 ## Alarm limits after going live (`wareApp/aisle_limits.py`)
 
-After going live an aisle uses less than its baseline (that is the saving), so its first days
-after its baseline date are its normal use. Example: site 195 / 200, baseline date 1 Nov ->
-1-7 Nov.
+Rule decided with the user on 2026-12-03 (replaces "normal x 150 %" of 2 Dec, see "Paused" below).
+After going live an aisle uses less than its baseline (that is the saving). Its **normal** use is
+the average of 7 complete days with data; the High limit lets it use half of the saving back.
+
+User's example: baseline 100 kWh/day, normal 30 -> saving 70 -> 50 % of 70 = 35 -> **High at 65**.
 
 | Value | Rule | Setting |
 |---|---|---|
-| Normal use (`AisleGroup.normal_daily_kwh`) | average daily kWh of the aisle's first N days from its baseline date, once all N are complete | `Site.limits_sample_days` (5-7, default 7) |
-| High Consumption limit (`AisleGroup.high_consumption_units`) | normal x % | `Site.high_consumption_avg_percent` (default 150) |
+| Normal use (`AisleGroup.normal_daily_kwh`, days `limits_from`..`limits_to`) | baseline date in the last 30 days: average of its first N days (e.g. 1-7 Nov), once all are complete; older baseline: average of the last N days with a stored daily total (within 30 days), worked out again every 7 days | `Site.limits_sample_days` (5-7, default 7) |
+| High Consumption limit (`AisleGroup.high_consumption_units`) | normal + gap % x (baseline - normal); a normal at or above the baseline gives the baseline | `Site.high_consumption_gap_percent` (0-100, default 50) |
+| Aisle without a normal yet | the old rule: baseline x `high_consumption_baseline_percent` (75 %) | - |
 | Bypassed | unchanged: a day at or above the aisle's baseline | - |
 | Light buffer (`Site.light_buffer_percent`) | the smallest % that keeps every aisle with lights under its max on those days, + 10, at least 20 | typed buffer kept (`Site.light_buffer_manual`) |
 
-- High Consumption now uses the aisle's own limit first, then the site's
-  `high_consumption_units`, then baseline x `high_consumption_baseline_percent` (75 %).
+- High Consumption uses the aisle's own limit first, then the site's `high_consumption_units`,
+  then baseline x 75 %.
 - A typed limit (`AisleGroup.limits_manual`) is never overwritten; "Back to automatic" clears it.
-- A new baseline (another baseline date) makes the job work the limits out again.
+- The baseline used is stored (`AisleGroup.limits_baseline`). A new baseline (other value or
+  date) clears the worked-out limit (old 75 % rule meanwhile) until its own first days are complete.
 - Job: Celery beat `store_alarm_limits` every 6 h (`ALARM_LIMITS_CHECK_SECONDS`, 0 = off).
-- Buffers typed before 2 Dec (sites 195 and 200: 0 %) were marked typed on test.
+- Migration 0125: `Site.high_consumption_avg_percent` removed, `Site.high_consumption_gap_percent`,
+  `AisleGroup.limits_to`, `AisleGroup.limits_baseline` added.
 
-First result on test (site 200, 1-7 Nov): HB-LDB1 normal 192.50 -> High 288.75 kWh/day
-(baseline 204.92); HB-LDB2&3 normal 56.11 -> High 84.17 (baseline 69.62). These aisles save little
-after going live (normal is 82-94 % of the baseline), so High at 150 % is above the baseline and
-Bypassed fires first; a lower % (or a typed limit) is needed for High to matter on such sites.
+### Result on test (3 Dec, first run of the new rule)
+
+419 aisles got a limit (all from the recent days; test was off part of Nov, so some windows span
+20 Nov - 2 Dec). No limit is below 50 % of its baseline (the lowest possible, for aisles that use
+nothing); median limit = 57 % of the baseline. Day-end High Consumption alarms these limits give
+(rough replay): 1 Dec 1 (old 75 % rule 0), 2 Dec 9 (old rule 10); the 2 Dec run of the 150 % rule
+gave 38.
 
 ## Paused on test (2026-12-03)
 
@@ -54,17 +62,17 @@ e-mails); 32 would not have fired under the old rule (baseline x 75 %). On the u
 - the job is off on test (`ALARM_LIMITS_CHECK_SECONDS=0` in `warehouse/.env`, celerybeat
   restarted; `.env` backup `backups/deploy/env_before_limits_pause_20261202T185358`).
 
-To be decided: which aisles get the post-live limit (only new baselines / recent days / off), a
-floor (never below baseline x 75 %, or normal + N kWh), and whether "normal x 150 %" is High or a
-lower priority.
+Decided 3 Dec: the gap rule above (recent 7 days for older baselines, gap 50 % per site, old
+75 % rule only without a normal); the job was turned back on (line removed from `.env`).
 
 ## API (Super Admin)
 
-- `GET /api/alarmLimits/?site_id=` -> settings and per aisle: baseline and its date, days averaged,
-  normal, High limit, Bypassed at, typed or not, state ("worked out", "typed", "waiting until ...",
-  "no baseline").
+- `GET /api/alarmLimits/?site_id=` -> settings (`limits_sample_days`, `high_consumption_gap_percent`,
+  light buffer) and per aisle: baseline and its date, `normal_from` / `normal_to` / `normal_days`
+  ("first" or "recent"), normal, High limit, Bypassed at, typed or not, state ("worked out",
+  "typed", "waiting until ...", "waiting for 7 days with data", "no baseline").
 - `POST /api/alarmLimits/` with `site_id` and one of `settings {limits_sample_days,
-  high_consumption_avg_percent}`, `aisle_id + high_consumption_units` (typed), `aisle_id + auto`,
+  high_consumption_gap_percent}`, `aisle_id + high_consumption_units` (typed), `aisle_id + auto`,
   `light_buffer_auto`, `recalculate`.
 - `POST /api/baselineSetup/` takes `site_visible` and `live_date` (and `legs` for the ticked aisles);
   the preview returns `site_settings {current, new}`.
@@ -77,5 +85,5 @@ default, Show / Hide next to Calculate) next to the Lights & Max Units panel.
 
 ## Tests
 
-`wareApp/tests/test_aisle_limits.py` (14), `alarm-limits.component.spec.ts` (3), 2 specs in
+`wareApp/tests/test_aisle_limits.py` (16), `alarm-limits.component.spec.ts` (3), 2 specs in
 `baseline-setup.component.spec.ts`.

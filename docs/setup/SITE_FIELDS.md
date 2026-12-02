@@ -69,7 +69,7 @@ The frontend reads them in `customer-dashboard`, `wh-metering`, `warehouse` (sit
 | `high_consumption_units` | kWh/day | test only | `consumption_alarms.py` `high_legacy` | Site-wide High Consumption limit; used only when the aisle has no own limit (`AisleGroup.high_consumption_units`). |
 | `bypass_consumption_units` | kWh/day | test only | `consumption_alarms.py` `_bypass_threshold` | Site-wide Bypassed limit; else Bypassed = the aisle's baseline. |
 | `high_consumption_baseline_percent` | % | test only | `consumption_alarms.py` `_high_percent` | High = baseline x this % (default 75) when there is no aisle or site limit. |
-| `high_consumption_avg_percent` | % | test only | `aisle_limits.py` | Aisle High limit = post-live normal x this % (default 150). |
+| `high_consumption_gap_percent` | % | test only | `aisle_limits.py` | Aisle High limit = normal + this % of (baseline - normal) (default 50; replaced `high_consumption_avg_percent` 3 Dec, migration 0125). |
 | `limits_sample_days` | 5-7 | test only | `aisle_limits.py` | Days after the baseline date averaged for the aisle limits (default 7). |
 | `light_buffer_percent`, `light_buffer_manual` | %, yes/no | test only | `light_capacity.py`, `aisle_limits.py`, `views/lights.py`, `baseline_setup.py` | Buffer on top of the lights' units for the max possible units; worked out from the post-live days unless typed (manual). |
 | `min_threshold_value` | % | 3 | `consumption_alarms.py` `low_auto` | Low Consumption alarm: below baseline less this % (no setting -> 90 %). |
