@@ -83,10 +83,11 @@ throttled), `meter-disconnections/ingest/` (gateway meter events), `v1/recovery/
 
 ## Origin labels in `wareApp/views` (user request)
 
-The `Origin:` line of each API class says where it comes from. **Ashu** only on: DG fuel
+The API classes carry an `Origin: Ashu` line only where we worked on them: DG fuel
 (`views/dg_fuel.py`, DG fuel helpers in `views/common.py`), load data (`views/load.py`,
 `getSiteCurrLoadInfo/`), the hourly site reading API (`hourlyConsumption`), the recovery folder
 (`wareApp/recovery`), and the seven APIs that exist only in this branch: `alarmLimits/`,
 `alarmSettings/`, `consumptionSpikeSpread/`, `aisleLights/`, `baselineSetup/`, `syncStatus/`,
-`recoveryHistory/`. The colleague's four views keep **Daksh**. Every other API class says
-**main** (166 labels in 77 classes changed from "Ashu" / "Ashu (changed from main)").
+`recoveryHistory/` (110 labels). Every other API has no Origin line: the "main" and the
+colleague's labels (215 lines) and the colleague attribution comments were removed (user request,
+same day; first they had been relabelled "main", then removed).

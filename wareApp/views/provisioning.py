@@ -14,16 +14,12 @@ from wareApp.utility import entryExit, logger
 class FetchAllCustomers(APIView):
     """API view for /api/fetchAllCustomers/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads User. Returns data,
     msg, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):
         """GET /api/fetchAllCustomers/. No request fields. Response keys: data, msg, status.
-
-        Origin: main (unchanged)
         """
         header = request.META.get("HTTP_AUTHORIZATION")
         customers = User.objects.filter(UserType=4)
@@ -42,8 +38,6 @@ class CreateCustomerUsingProvisioning(APIView):
     """API view for /api/createCustomer/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to CustomerInfo,
     User. Takes customer_contact, customer_email, customer_name. Returns error, msg, status,
     user_id.
-
-    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -51,8 +45,6 @@ class CreateCustomerUsingProvisioning(APIView):
     def post(self, request):
         """POST /api/createCustomer/. Request fields: customer_contact, customer_email, customer_name.
         Response keys: error, msg, status, user_id.
-
-        Origin: main
         """
         data = request.data
         try:
@@ -86,8 +78,6 @@ class CreateCustomerUsingProvisioning(APIView):
 class CreateSiteUsingProvisioning(APIView):
     """API view for /api/createSite/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to Site. Reads User.
     Takes customer_id, site_location, site_name, site_type. Returns msg, site_id, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -95,8 +85,6 @@ class CreateSiteUsingProvisioning(APIView):
     def post(self, request):
         """POST /api/createSite/. Request fields: customer_id, site_location, site_name, site_type.
         Response keys: msg, site_id, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         sitename = data.get("site_name")
@@ -122,16 +110,12 @@ class CreateSiteUsingProvisioning(APIView):
 class FetchAllSitesForProvisoning(APIView):
     """API view for /api/allSitesList/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads Site. Returns data,
     status.
-
-    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):
         """GET /api/allSitesList/. No request fields. Response keys: data, status.
-
-        Origin: main
         """
         all_sites = Site.objects.all()
         site_list = []
@@ -152,8 +136,6 @@ class CreateAisleGroupUsingProvisioning(APIView):
     """API view for /api/createAisleGroups/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to AisleGroup.
     Reads Site. Takes aisle_name, power_source, site_id, site_type. Returns aisle_id, error, msg,
     status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -161,8 +143,6 @@ class CreateAisleGroupUsingProvisioning(APIView):
     def post(self, request):
         """POST /api/createAisleGroups/. Request fields: aisle_name, power_source, site_id, site_type.
         Response keys: aisle_id, error, msg, status.
-
-        Origin: main (unchanged)
         """
         try:
             data = request.data
@@ -203,8 +183,6 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
     """API view for /api/createHomeGatewayId/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to
     HomeGatewayId. Reads Site. Takes home_gateway_name, monitoring_port, rssh_port, site_id. Returns
     error, msg, status.
-
-    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -212,8 +190,6 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
     def post(self, request):
         """POST /api/createHomeGatewayId/. Request fields: home_gateway_name, monitoring_port,
         rssh_port, site_id. Response keys: error, msg, status.
-
-        Origin: main
         """
         try:
             data = request.data
@@ -248,16 +224,12 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
 class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
     """API view for /api/fetchAisleGroups/ (POST; Super Admin login or provisioning key (2026-12-03)). Reads AisleGroup. Takes
     site_id. Returns data, error, status.
-
-    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
         """POST /api/fetchAisleGroups/. Request fields: site_id. Response keys: data, error, status.
-
-        Origin: main
         """
         try:
             data = request.data
@@ -271,15 +243,11 @@ class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
 class FetchHGID(APIView):
     """API view for /api/fetchHomeGatewayId/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads HomeGatewayId.
     Takes site_id. Returns msg, status.
-
-    Origin: main
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def get(self, request):
         """GET /api/fetchHomeGatewayId/. Request fields: site_id. Response keys: msg, status.
-
-        Origin: main
         """
         try:
             site_id = request.query_params.get("site_id")
@@ -314,8 +282,6 @@ class FetchHGID(APIView):
 class FetchParticularCustomerUsingProvisioningScript(APIView):
     """API view for /api/fetchParticularCustomer/ (POST; Super Admin login or provisioning key (2026-12-03)). Reads User. Takes
     id. Returns contact, email, status, username.
-
-    Origin: main (unchanged)
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -323,8 +289,6 @@ class FetchParticularCustomerUsingProvisioningScript(APIView):
     def post(self, request):
         """POST /api/fetchParticularCustomer/. Request fields: id. Response keys: contact, email,
         status, username.
-
-        Origin: main (unchanged)
         """
         data = request.data
         customer_id = data.get("id", "")
@@ -342,16 +306,12 @@ class FetchParticularCustomerUsingProvisioningScript(APIView):
 class FetchLastRsshPort(APIView):
     """API view for /api/fetchLastRsshPort/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads HomeGatewayId.
     Returns rssh_port, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):
         """GET /api/fetchLastRsshPort/. No request fields. Response keys: rssh_port, status.
-
-        Origin: main (unchanged)
         """
         rssh_port = HomeGatewayId.objects.all().order_by("-id")[0]
         return Response({"status": 200, "rssh_port": rssh_port.rssh_port})

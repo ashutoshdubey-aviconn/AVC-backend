@@ -31,14 +31,10 @@ def _one_per_name(aisles):
 class BaselineHistory(APIView):
     """API view for /api/baselineHistory/ (POST; Login required (default)). Reads AisleGroup,
     SiteBaseline. Takes site_id. Returns Data, Dates, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/baselineHistory/. Request fields: site_id. Response keys: Data, Dates, result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "baseline history data", data)
@@ -75,14 +71,10 @@ class BaselineHistory(APIView):
 class BaselineData(APIView):
     """API view for /api/fetchBaseline/ (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading. Takes date, site_id. Returns data, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fetchBaseline/. Request fields: date, site_id. Response keys: data, result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data", data)
@@ -118,15 +110,11 @@ class SavingBaselineData(APIView):
     """API view for /api/saveBaseline/ (POST; Login required (default)). Saves to DailySiteReading,
     SiteBaseline. Reads AisleGroup, Site. Takes baselineValue, date, legId, siteId. Returns msg,
     result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/saveBaseline/. Request fields: baselineValue, date, legId, siteId. Response keys:
         msg, result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data of saving baseline", data)
@@ -235,15 +223,11 @@ class SavingBaselineData(APIView):
 class AisleLevelBaseline(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads DailySiteReading, Site.
     Takes from_date, site_id, till_date. Returns Data, Dates, result.
-
-    Origin: main (unchanged)
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date. Response
         keys: Data, Dates, result.
-
-        Origin: main (unchanged)
         """
         data = request.data
         site_id = data.get("site_id", "")

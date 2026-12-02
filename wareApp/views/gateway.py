@@ -43,8 +43,6 @@ class SiteConsumptionPingApi(APIView):
     """API view for /api/siteConsumptionPingsMosquitto/ (POST; Super Admin only (2026-12-03)). Reads
     CustomerSiteManager, Site, SiteConsumptionPing, User. Takes id, siteId. Returns data, msg,
     result.
-
-    Origin: main
     """
     permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -52,8 +50,6 @@ class SiteConsumptionPingApi(APIView):
     def post(self, request):
         """POST /api/siteConsumptionPingsMosquitto/. Request fields: id, siteId. Response keys: data,
         msg, result.
-
-        Origin: main
         """
         try:
             data = request.data
@@ -111,8 +107,6 @@ class SiteCeleryPingApi(APIView):
     """API view for /api/siteCeleryPings/ (POST; Super Admin only (2026-12-03)). Reads CustomerSiteManager,
     Site, SiteCeleryPing, User. Takes id, page, page_size, siteId. Returns data, msg, page,
     page_size, pagination, result, total.
-
-    Origin: main
     """
     permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -120,8 +114,6 @@ class SiteCeleryPingApi(APIView):
     def post(self, request):
         """POST /api/siteCeleryPings/. Request fields: id, page, page_size, siteId. Response keys:
         data, msg, page, page_size, pagination, result, total.
-
-        Origin: main
         """
         try:
             data = request.data
@@ -238,15 +230,11 @@ class SiteCeleryPingApi(APIView):
 class SiteAisleGroupsWithLastEntries(APIView):
     """API view for /api/sitesWithAisleGroupsLastEntries/ (GET, POST; Super Admin only (2026-12-03)). Reads
     AisleGroup, DailySiteReading, HourlySiteReading, Site. Takes site_id. Returns data, result.
-
-    Origin: main
     """
     permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def _serialize_daily_entry(self, daily_entry):
         """Latest daily reading of an aisle as JSON, or None.
-
-        Origin: main
         """
         if not daily_entry:
             return None
@@ -260,8 +248,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
 
     def _get_latest_hourly_entries(self, site_ids, leg_ids, required_keys):
         """Latest hourly reading of each aisle of the sites.
-
-        Origin: main
         """
         latest_entries = {}
         hourly_entries = (
@@ -297,8 +283,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
 
     def _get_latest_daily_entries(self, site_ids, leg_ids, required_keys):
         """Latest daily reading of each aisle of the sites.
-
-        Origin: main
         """
         latest_entries = {}
         daily_entries = (
@@ -332,8 +316,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
 
     def _build_response(self, request):
         """Aisles of a site (or all sites) with their latest hourly and daily readings.
-
-        Origin: main
         """
         site_id = (
             request.data.get("site_id")
@@ -412,8 +394,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
     def get(self, request):
         """GET /api/sitesWithAisleGroupsLastEntries/. Request fields: site_id. Response keys: data,
         result.
-
-        Origin: main
         """
         return self._build_response(request)
 
@@ -421,8 +401,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
     def post(self, request):
         """POST /api/sitesWithAisleGroupsLastEntries/. Request fields: site_id. Response keys: data,
         result.
-
-        Origin: main
         """
         return self._build_response(request)
 
@@ -430,8 +408,6 @@ class SiteAisleGroupsWithLastEntries(APIView):
 class MeterDisconnectionIngestView(APIView):
     """API view for /api/meter-disconnections/ingest/ (POST; Open: no permission check ([])). Saves to
     MeterDisconnectionEvent. Returns msg, received, saved, status.
-
-    Origin: main
     """
     authentication_classes = []
     permission_classes = []
@@ -439,8 +415,6 @@ class MeterDisconnectionIngestView(APIView):
     def post(self, request):
         """POST /api/meter-disconnections/ingest/. No request fields. Response keys: msg, received,
         saved, status.
-
-        Origin: main
         """
         payload = request.data
         if isinstance(payload, dict):
@@ -526,15 +500,11 @@ class MeterDisconnectionListView(APIView):
     """API view for /api/meter-disconnections/ (GET; Login required (default)). Reads
     MeterDisconnectionEvent. Takes from, limit, logged_site_id, meter_id, meter_number, offset,
     site_id, status, to. Returns count, limit, msg, offset, results, status.
-
-    Origin: main
     """
     def get(self, request):
         """GET /api/meter-disconnections/. Request fields: from, limit, logged_site_id, meter_id,
         meter_number, offset, site_id, status, to. Response keys: count, limit, msg, offset,
         results, status.
-
-        Origin: main
         """
         queryset = MeterDisconnectionEvent.objects.all().order_by(
             "-updated_at", "meter_number", "meter_id"
@@ -648,8 +618,6 @@ class HomeGatewayStatusApi(APIView):
     GET is for the Super Admin monitoring dashboard only (decided 2026-11-21: every API of this
     branch is Super Admin only): token required (401) and UserType 1 (403). POST (a gateway's
     location, sent by gateways / scripts) keeps its open access.
-
-    Origin: main
     """
 
     permission_classes = [AllowAny]
@@ -657,8 +625,6 @@ class HomeGatewayStatusApi(APIView):
 
     def get_permissions(self):
         """GET needs login; other methods use the view's normal rule.
-
-        Origin: main
         """
         if self.request.method == "GET":
             return [IsAuthenticated()]
@@ -668,8 +634,6 @@ class HomeGatewayStatusApi(APIView):
         """GET /api/gateway-status/. Request fields: gateway_id, id, latitude, limit, longitude,
         offset, status. Response keys: count, customer_name, data, error, gateway_id, id, latitude,
         limit, longitude, message, offset, results, site_id, site_name, status.
-
-        Origin: main
         """
         if getattr(request.user, "UserType", None) != 1:
             raise PermissionDenied("Only Super_Admin users can see the gateway status.")
@@ -755,8 +719,6 @@ class HomeGatewayStatusApi(APIView):
         """POST /api/gateway-status/. Request fields: gateway_id, id, latitude, limit, longitude,
         offset, status. Response keys: count, customer_name, data, error, gateway_id, id, latitude,
         limit, longitude, message, offset, results, site_id, site_name, status.
-
-        Origin: main
         """
         try:
             gateway_id = request.data.get("gateway_id")
@@ -880,8 +842,6 @@ class HomeGatewayStatusApi(APIView):
 
 class GatewayOverheatThrottle(AnonRateThrottle):
     """Gateways post every few seconds while hot; allow that, cap anything more.
-
-    Origin: main
     """
 
     scope = "gateway_overheat"
@@ -891,8 +851,6 @@ class GatewayOverheatAlertApi(APIView):
     # Called by the gateway script, which has no account or token.
     """API view for /api/temp/dispatch/mail/ (POST; Open: no login (AllowAny); rate limit
     [GatewayOverheatThrottle]). Returns error, status.
-
-    Origin: main
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -900,8 +858,6 @@ class GatewayOverheatAlertApi(APIView):
 
     def post(self, request):
         """POST /api/temp/dispatch/mail/. No request fields. Response keys: error, status.
-
-        Origin: main
         """
         try:
             alert = parse_alert(request.data)

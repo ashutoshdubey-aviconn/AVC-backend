@@ -25,8 +25,6 @@ from wareApp.utility import entryExit, logger
 class UserViewSet(viewsets.ModelViewSet):
     """
     API endpoint that allows users to be viewed or edited.
-
-    Origin: main (unchanged)
     """
 
     User = get_user_model()
@@ -36,8 +34,6 @@ class UserViewSet(viewsets.ModelViewSet):
 class GroupViewSet(viewsets.ModelViewSet):
     """
     API endpoint that allows groups to be viewed or edited.
-
-    Origin: main (unchanged)
     """
 
     queryset = Group.objects.all()
@@ -46,8 +42,6 @@ class GroupViewSet(viewsets.ModelViewSet):
 class LoginApi(APIView):
     """API view for /api/login/ (POST; Open: no login (AllowAny); rate limit [AnonRateThrottle]). Saves
     to Token. Reads User. Returns token, user.
-
-    Origin: main
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -56,8 +50,6 @@ class LoginApi(APIView):
     @entryExit
     def post(self, request):
         """POST /api/login/. No request fields. Response keys: token, user.
-
-        Origin: main
         """
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -71,16 +63,12 @@ class LoginApi(APIView):
 class ValidatedToken(APIView):
     """API view for /api/validateToken/ (POST; Open: no login (AllowAny)). Reads Token. Takes token.
     Returns error, result.
-
-    Origin: main
     """
     permission_classes = [AllowAny]
 
     @entryExit
     def post(self, request):
         """POST /api/validateToken/. Request fields: token. Response keys: error, result.
-
-        Origin: main
         """
         data = request.data
         token = data.get("token", "")
@@ -99,8 +87,6 @@ class ValidatedToken(APIView):
 class TokenViewSet(viewsets.ModelViewSet):
     """API view, not wired to any URL ((viewset / function); Login required (default)). Forwards the
     request to viewsets.ModelViewSet.
-
-    Origin: main (unchanged)
     """
     pass
 
@@ -108,8 +94,6 @@ class TokenViewSet(viewsets.ModelViewSet):
 class ForgetPassword(APIView):
     """API view for /api/forgot/ (POST; Open: no login (AllowAny); rate limit [AnonRateThrottle,
     ScopedRateThrottle]). Reads User. Takes Username, email, mobile. Returns error, msg, result.
-
-    Origin: main
     """
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -120,8 +104,6 @@ class ForgetPassword(APIView):
     def post(self, request):
         """POST /api/forgot/. Request fields: Username, email, mobile. Response keys: error, msg,
         result.
-
-        Origin: main
         """
         data = request.data
         username = data.get("Username", "")
@@ -167,8 +149,6 @@ class ResetPasswordApi(APIView):
     The OTP is valid for PASSWORD_RESET_OTP_MINUTES, works once, and must
     match exactly one user (optionally the given ``username``). Attempts are
     rate limited per client (``password_reset`` throttle scope).
-
-    Origin: main
     """
 
     authentication_classes = []
@@ -180,8 +160,6 @@ class ResetPasswordApi(APIView):
     def post(self, request):
         """POST /api/reset/. Request fields: Username, newpassword, otp, username. Response keys: msg,
         result.
-
-        Origin: main
         """
         data = request.data
         otp = str(data.get("otp", "")).strip()
@@ -224,8 +202,6 @@ class ResetPasswordApi(APIView):
 class ChangePassword(APIView):
     """API view for /api/change-pwd/ (POST; Login required). Reads Token. Takes new_password,
     old_password. Returns msg, result.
-
-    Origin: main (unchanged)
     """
     permission_classes = [IsAuthenticated]
 
@@ -233,8 +209,6 @@ class ChangePassword(APIView):
     def post(self, request):
         """POST /api/change-pwd/. Request fields: new_password, old_password. Response keys: msg,
         result.
-
-        Origin: main (unchanged)
         """
         data = request.data
         old_password = base64.b64decode(data.get("old_password", ""))  # Need to ask

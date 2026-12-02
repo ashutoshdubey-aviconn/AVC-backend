@@ -19,14 +19,10 @@ from wareApp.utility import entryExit, logger
 class FireAlarm(APIView):
     """API view for /api/fireAlarm/ (POST; Login required (default)). Reads AisleGroup, FirePumpAlarm,
     Site. Takes site_id. Returns data, status.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fireAlarm/. Request fields: site_id. Response keys: data, status.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data : ", data)
@@ -66,14 +62,10 @@ class EmailHistory(APIView):
 
     """API view for /api/emailhistory/ (POST; Login required (default)). Reads Email_History, Site.
     Takes site_id. Returns data, message, status.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/emailhistory/. Request fields: site_id. Response keys: data, message, status.
-
-        Origin: main
         """
         site_id = request.data.get("site_id")
 
@@ -106,15 +98,11 @@ class FireEquipmentSystemAdd(APIView):
     FireEquipmentsSystem. Reads FireEquipmentsSystemType. Takes assetNo, deviceName, id,
     last_service, location, modelNo, next_service, row_id, updated_by, warrenty. Returns msg,
     status.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/saveInventoryData/. Request fields: assetNo, deviceName, id, last_service,
         location, modelNo, next_service, row_id, updated_by, warrenty. Response keys: msg, status.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data", data)
@@ -162,14 +150,10 @@ class FireEquipmentSystemAdd(APIView):
 class FireEquipmentSystemFetch(APIView):
     """API view for /api/fireDevicefetchdata/ (POST; Login required (default)). Reads
     FireEquipmentsSystem, FireEquipmentsSystemType. Takes row_id. Returns data, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fireDevicefetchdata/. Request fields: row_id. Response keys: data, result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data : ", data)
@@ -199,14 +183,10 @@ class FireEquipmentSystemFetch(APIView):
 class FireEquiSystemTypefetch(APIView):
     """API view for /api/fireDeviceTypefetch/ (POST; Login required (default)). Reads
     FireEquipmentsSystemType, Site. Takes site_id. Returns data, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fireDeviceTypefetch/. Request fields: site_id. Response keys: data, result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data :", data)
@@ -226,15 +206,11 @@ class FireEquiSystemTypefetch(APIView):
 class FireEquiSystemTypeAdd(APIView):
     """API view for /api/fireDeviceTypeAdd/ (POST; Login required (default)). Saves to
     FireEquipmentsSystemType. Reads Site. Takes category, deviceName.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/fireDeviceTypeAdd/. Request fields: category, deviceName. Response keys: built in
         code (not a fixed dict).
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data:", data)
@@ -251,15 +227,11 @@ class FireEquiSystemTypeAdd(APIView):
 class SnapshotApi(APIView):
     """API view for /api/snapShotApi/ (POST; Login required (default)). Reads FireEquipmentsSystem.
     Takes site_id. Returns data, expiredDevice, status, totalDevices, warrenty.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/snapShotApi/. Request fields: site_id. Response keys: data, expiredDevice, status,
         totalDevices, warrenty.
-
-        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -304,13 +276,9 @@ class SnapshotApi(APIView):
 class ExpiredDevicesListApi(APIView):
     """API view for /api/expireddevicesList/ (POST; Login required (default)). Reads
     FireEquipmentsSystem. Takes site_id. Returns data, status.
-
-    Origin: main (unchanged)
     """
     def post(self, request):
         """POST /api/expireddevicesList/. Request fields: site_id. Response keys: data, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -337,14 +305,10 @@ class ExpiredDevicesListApi(APIView):
 class fireEquiSystemDelete(APIView):
     """API view for /api/deleteInventoryData/ (POST; Login required (default)). Saves to
     FireEquipmentsSystem. Takes id. Returns msg, status.
-
-    Origin: main (unchanged)
     """
     @entryExit
     def post(self, request):
         """POST /api/deleteInventoryData/. Request fields: id. Response keys: msg, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         row = data.get("id")

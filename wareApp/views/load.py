@@ -28,14 +28,10 @@ from wareApp.utility import logger
 class LoadGrapghAPI(APIView):
     """API view for /api/liveDataLoadGraph/, /api/liveLoadTesting/ (POST; Login required (default)).
     Reads RawLoadData. Takes site_id. Returns data, msg, status.
-
-    Origin: main (unchanged)
     """
     def post(self, request):
         """POST /api/liveDataLoadGraph/, /api/liveLoadTesting/. Request fields: site_id. Response keys:
         data, msg, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         try:
@@ -66,13 +62,9 @@ class LoadGrapghAPI(APIView):
 class LoadGrapghAPITestingPurpose(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads RawLoadData. Takes
     site_id. Returns data, msg, status.
-
-    Origin: main (unchanged)
     """
     def post(self, request):
         """POST (view not wired to any URL). Request fields: site_id. Response keys: data, msg, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         try:
@@ -636,16 +628,12 @@ class LoadGraphApiForMainsDgDailyData(APIView):
 class LoadDataApi(APIView):
     """API view for /api/loadData/test/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads HourlyLoadData. Takes
     aisle_id, date. Returns data, error, message, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/loadData/test/. Request fields: aisle_id, date. Response keys: data, error,
         message, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         try:
@@ -681,16 +669,12 @@ class LoadDataApi(APIView):
 class LoadDataApiMultipleSource(APIView):
     """API view, not wired to any URL (POST; Open: no login (AllowAny)). Reads AisleGroup,
     HourlyLoadData. Takes date, site_id. Returns data, error, message, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [AllowAny]
 
     def post(self, request):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: data, error,
         message, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         date_str = data.get("date")
@@ -752,16 +736,12 @@ class LoadDataApiMultipleSource(APIView):
 class LoadDataApiMultipleSourceV2(APIView):
     """API view for /api/loadDataPowerSource/test (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     HourlyLoadData. Takes date, site_id. Returns data, error, message, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/loadDataPowerSource/test. Request fields: date, site_id. Response keys: data,
         error, message, status.
-
-        Origin: main (unchanged)
         """
         data = request.data
         date_str = data.get("date")
@@ -853,15 +833,11 @@ class LoadDataApiMultipleSourceV2(APIView):
 class LiveDataApi(APIView):
     """API view for /api/liveLoadData/test (POST; Login required; customer users only their own sites (2026-12-03)). Reads RawLoadData. Takes
     epoch_time, site_id. Returns message.
-
-    Origin: main (unchanged)
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/liveLoadData/test. Request fields: epoch_time, site_id. Response keys: message.
-
-        Origin: main (unchanged)
         """
         data = request.data
         site_id = data.get("site_id", 0)

@@ -1464,15 +1464,11 @@ class DgFuelConsumptionDataCustomRangeApiUsingPushAPIs(APIView):
 class DgAlertsPushInterface(APIView):
     """API view for /api/dgFuelPushInterface/ (POST; Open: no login (AllowAny)). Saves to DGAlertsData.
     Returns message, status.
-
-    Origin: main (unchanged)
     """
     permission_classes = [AllowAny]
 
     def post(self, request):
         """POST /api/dgFuelPushInterface/. No request fields. Response keys: message, status.
-
-        Origin: main (unchanged)
         """
         try:
             interface_id = request.headers.get("X-Interface-Id")

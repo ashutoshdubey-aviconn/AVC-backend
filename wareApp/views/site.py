@@ -25,14 +25,10 @@ class SiteTotalGraphDataDaily(APIView):
     """API view for /api/getSiteDailyConsumptionData/ (POST; Login required (default)). Reads
     AisleGroup, DailySiteReading, Site. Takes from_date, site_id, till_date. Returns Data, Dates,
     error, msg, status.
-
-    Origin: main
     """
     def post(self, request):
         """POST /api/getSiteDailyConsumptionData/. Request fields: from_date, site_id, till_date.
         Response keys: Data, Dates, error, msg, status.
-
-        Origin: main
         """
         from django.core.cache import cache
 
@@ -202,13 +198,9 @@ class SiteTotalGraphDataHourly(APIView):
 
     """API view, not wired to any URL (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes date, site_id. Returns error.
-
-    Origin: main
     """
     def post(self, request):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: error.
-
-        Origin: main
         """
         data = request.data
         date = data.get("date", "")
@@ -278,14 +270,10 @@ class SiteTotalGraphDataHourly(APIView):
 class SiteTotalGraphDataHourlyWHTM(APIView):
     """API view for /api/getSiteHourlyConsumptionData/ (POST; Login required (default)). Reads
     AisleGroup, HourlySiteReading. Takes date, site_id. Returns Data, Hours, error, msg, status.
-
-    Origin: main
     """
     def post(self, request):
         """POST /api/getSiteHourlyConsumptionData/. Request fields: date, site_id. Response keys: Data,
         Hours, error, msg, status.
-
-        Origin: main
         """
         data = request.data
         date, site_id = data.get("date", ""), data.get("site_id", "")
@@ -411,15 +399,11 @@ class SiteCurrentLoadInfo(APIView):
 class SiteInfo(APIView):
     """API view for /api/site-details/ (POST; Login required (default)). Reads Site. Takes siteId.
     Returns site.
-
-    Origin: main
     """
     @csrf_exempt
     @entryExit
     def post(self, request):  # post method should be used
         """POST /api/site-details/. Request fields: siteId. Response keys: site.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "This is the site data", data)
@@ -489,14 +473,10 @@ class HourlySiteReadingForOneSite(APIView):
 class DemoApi(APIView):
     """API view for /api/demoapi/ (GET; Login required (default)). Reads DailySiteReading. Returns
     data, result.
-
-    Origin: main (unchanged)
     """
     @entryExit
     def get(self, request):
         """GET /api/demoapi/. No request fields. Response keys: data, result.
-
-        Origin: main (unchanged)
         """
         data = request.data
         my_list = []
@@ -518,15 +498,11 @@ class TotalAlarmsOnSitePageTabularForm(APIView):
 
     object_name: the aisle group, else the power source, else the object id
     (meter / gateway number).
-
-    Origin: main
     """
 
     @entryExit
     def post(self, request):
         """POST /api/alarmListOnSitePage/. Request fields: site_id. Response keys: data, msg, result.
-
-        Origin: main
         """
         site = Site.objects.get(id=request.data.get("site_id", ""))
         data_list = []
@@ -555,15 +531,11 @@ class TotalAlarmsOnSitePageTabularForm(APIView):
 class SiteApiBasedOnSiteType(APIView):
     """API view for /api/switchSiteDashboard/ (POST; Login required (default)). Reads Site. Takes
     customer_id, site_id. Returns data, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/switchSiteDashboard/. Request fields: customer_id, site_id. Response keys: data,
         result.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data is: ", data)

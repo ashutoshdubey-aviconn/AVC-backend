@@ -17,8 +17,6 @@ from wareApp.utility import as_id, bad_request, logger
 class FetchAllCustomersForSuperAdmin(APIView):
     """API view for /api/customerDetails/ (POST; Login required (default); no rate limit). Reads
     DailySiteReading, Site, User. Takes end_date, start_date, user_id. Returns data.
-
-    Origin: main
     """
     throttle_classes = []
     # authentication_classes = [TokenAuthentication]
@@ -27,8 +25,6 @@ class FetchAllCustomersForSuperAdmin(APIView):
     def post(self, request):
         """POST /api/customerDetails/. Request fields: end_date, start_date, user_id. Response keys:
         data.
-
-        Origin: main
         """
         data = request.data
         user_id = data.get("user_id")
@@ -144,14 +140,10 @@ class SuperAdminSnapShot(APIView):
     """API view for /api/snapshot/ (POST; Login required (default)). Reads DailySiteReading, Site,
     User. Takes end_date, start_date, user_id. Returns alarms, current_date, total_energy_saved,
     total_saved_percentage, total_unit_consumed.
-
-    Origin: main
     """
     def post(self, request, *args):
         """POST /api/snapshot/. Request fields: end_date, start_date, user_id. Response keys: alarms,
         current_date, total_energy_saved, total_saved_percentage, total_unit_consumed.
-
-        Origin: main
         """
         data = request.data
         logger.debug("%s %s", "data : ", data)
@@ -217,14 +209,10 @@ class SuperAdminSnapShot(APIView):
 
 class SuperUserAllAlarmsPriorityBasedOnCustomersList(APIView):
     """Active-issue counts per customer, priority and site (one per issue, not per row).
-
-    Origin: main
     """
 
     def post(self, request):
         """POST /api/alarmapi/. No request fields. Response keys: data.
-
-        Origin: main
         """
         customers = list(User.objects.filter(UserType=4).order_by("id"))
         live_sites = Site.objects.filter(customer__in=customers, is_live=True)
@@ -252,16 +240,12 @@ class SuperUserAllAlarmsPriorityBasedOnCustomersList(APIView):
 
 class SuperUserAllAlarmsTypeBasedOnCustomersList(APIView):
     """Active alarms of every live site, one row per issue (see wareApp/alarm_feed.py).
-
-    Origin: main
     """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         """POST /api/alarmTypeApi/. No request fields. Response keys: data.
-
-        Origin: main
         """
         if request.user.UserType != 1:
             raise PermissionDenied("Only Super_Admin users can view alarms.")

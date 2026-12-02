@@ -16,13 +16,10 @@ from wareApp.utility import as_id, entryExit, logger
 
 
 class SubmeteringMonthlyBarChart_new(APIView):
-    # Merged from the colleague's code (54313d5, views/metering_views.py), 2026-11-21:
-    # one query for all rooms instead of one per room. Same response keys; also
+    # One query for all rooms instead of one per room. Same response keys; also
     # finds a room's rows by aisle_group_id or attached_leg_id when leg_id differs.
     """API view for /api/submeterMonthlyTrend_test, /api/submeteringMonthlyBarChart/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup, DailySiteReading, Site. Takes from_date, site_id,
     till_date. Returns Data, Dates, msg, status.
-
-    Origin: Daksh (merged 2026-11-21 from 54313d5, views/metering_views.py)
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -30,8 +27,6 @@ class SubmeteringMonthlyBarChart_new(APIView):
     def post(self, request):
         """POST /api/submeterMonthlyTrend_test, /api/submeteringMonthlyBarChart/. Request fields:
         from_date, site_id, till_date. Response keys: Data, Dates, msg, status.
-
-        Origin: Daksh (merged 2026-11-21 from 54313d5, views/metering_views.py)
         """
         try:
             data = request.data
@@ -113,15 +108,11 @@ class SubmeteringMonthlyBarChart(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes from_date, site_id, till_date, user_type.
     Returns Data, Dates, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: from_date, site_id, till_date, user_type.
         Response keys: Data, Dates, result.
-
-        Origin: main
         """
         t1 = time.time()
         # print("initial time : ", t1)
@@ -283,8 +274,6 @@ class SubMeteringMonthlyTrendApi(APIView):
     """API view for /api/subMeteringMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id. Returns months, msg, result, unit_consumed_avg_data,
     unit_consumed_data.
-
-    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -292,8 +281,6 @@ class SubMeteringMonthlyTrendApi(APIView):
     def post(self, request):
         """POST /api/subMeteringMonthlyTrend/. Request fields: site_id. Response keys: months, msg,
         result, unit_consumed_avg_data, unit_consumed_data.
-
-        Origin: main
         """
         data = request.data
         site_id = data.get("site_id", "")
@@ -446,14 +433,11 @@ class SubMeteringMonthlyTrendApi(APIView):
 
 
 class SubmeteringSnapshotAPI(APIView):
-    # Merged from the colleague's code (54313d5, views/site_views.py), 2026-11-21:
-    # totals with one SUM query instead of a Python loop; a site without live_date
+    # Totals with one SUM query instead of a Python loop; a site without live_date
     # no longer fails. Same response keys.
     """API view for /api/submeteringSnapshot/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id. Returns alarms, current_date, dailyAvg, energy_consumed,
     error, firstmnthDate, live_date, monthlyAvg, msg, status.
-
-    Origin: Daksh (merged 2026-11-21 from 54313d5, views/site_views.py)
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -461,8 +445,6 @@ class SubmeteringSnapshotAPI(APIView):
         """POST /api/submeteringSnapshot/. Request fields: site_id. Response keys: alarms,
         current_date, dailyAvg, energy_consumed, error, firstmnthDate, live_date, monthlyAvg, msg,
         status.
-
-        Origin: Daksh (merged 2026-11-21 from 54313d5, views/site_views.py)
         """
         try:
             data = request.data
@@ -534,15 +516,11 @@ class SubmeteringSnapshotAPI(APIView):
 class SubmeteringHourlyBarChart(APIView):
     """API view, not wired to any URL (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes date, site_id. Returns Data, Hours, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST (view not wired to any URL). Request fields: date, site_id. Response keys: Data, Hours,
         result.
-
-        Origin: main
         """
         data = request.data
         # return Response({"status":201, "msg":"testing","data":data})
@@ -643,15 +621,11 @@ class SubmeteringHourlyBarChartNew(APIView):
 
     """API view for /api/submeteringHourlyData/ (POST; Login required (default)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site. Takes date, site_id. Returns Data, Hours, result.
-
-    Origin: main
     """
     @entryExit
     def post(self, request):
         """POST /api/submeteringHourlyData/. Request fields: date, site_id. Response keys: Data, Hours,
         result.
-
-        Origin: main
         """
         start_time = datetime.now()
         from collections import defaultdict
@@ -744,8 +718,6 @@ class NewSubMeteringMonthlyTrendApi(APIView):
     """API view for /api/newSubMeteringMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads
     AisleGroup, DailySiteReading, Site. Takes site_id, user_type. Returns months, result,
     unit_consumed_avg_data, unit_consumed_data.
-
-    Origin: main
     """
     permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
@@ -753,8 +725,6 @@ class NewSubMeteringMonthlyTrendApi(APIView):
     def post(self, request):
         """POST /api/newSubMeteringMonthlyTrend/. Request fields: site_id, user_type. Response keys:
         months, result, unit_consumed_avg_data, unit_consumed_data.
-
-        Origin: main
         """
         import calendar
 
