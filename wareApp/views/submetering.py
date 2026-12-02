@@ -7,25 +7,24 @@ from datetime import datetime, timedelta
 from django.db.models import Case, IntegerField, Max, Sum, When
 from django.db.models.functions import TruncMonth
 from rest_framework import status
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import SiteDataAccess
 from wareApp.models import AisleGroup, DailySiteReading, HourlySiteReading, Site
-from wareApp.utility import entryExit, logger
+from wareApp.utility import as_id, entryExit, logger
 
 
 class SubmeteringMonthlyBarChart_new(APIView):
     # Merged from the colleague's code (54313d5, views/metering_views.py), 2026-11-21:
     # one query for all rooms instead of one per room. Same response keys; also
     # finds a room's rows by aisle_group_id or attached_leg_id when leg_id differs.
-    """API view for /api/submeterMonthlyTrend_test, /api/submeteringMonthlyBarChart/ (POST; Open: no
-    login (AllowAny)). Reads AisleGroup, DailySiteReading, Site. Takes from_date, site_id,
+    """API view for /api/submeterMonthlyTrend_test, /api/submeteringMonthlyBarChart/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup, DailySiteReading, Site. Takes from_date, site_id,
     till_date. Returns Data, Dates, msg, status.
 
     Origin: Daksh (merged 2026-11-21 from 54313d5, views/metering_views.py)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -52,7 +51,7 @@ class SubmeteringMonthlyBarChart_new(APIView):
 
             dates = [(from_date + timedelta(days=x)).strftime("%Y-%m-%d") for x in range((till_date - from_date).days + 1)]
 
-            site = Site.objects.filter(id=site_id).values('live_date').first()
+            site = Site.objects.filter(id=as_id(site_id)).values('live_date').first()
             if not site:
                 return Response({"status": 404, "msg": "Site not found"}, status=404)
 
@@ -281,13 +280,13 @@ class SubmeteringMonthlyBarChart(APIView):
 
 
 class SubMeteringMonthlyTrendApi(APIView):
-    """API view for /api/subMeteringMonthlyTrend/ (POST; Open: no login (AllowAny)). Reads AisleGroup,
+    """API view for /api/subMeteringMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id. Returns months, msg, result, unit_consumed_avg_data,
     unit_consumed_data.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -450,13 +449,13 @@ class SubmeteringSnapshotAPI(APIView):
     # Merged from the colleague's code (54313d5, views/site_views.py), 2026-11-21:
     # totals with one SUM query instead of a Python loop; a site without live_date
     # no longer fails. Same response keys.
-    """API view for /api/submeteringSnapshot/ (POST; Open: no login (AllowAny)). Reads AisleGroup,
+    """API view for /api/submeteringSnapshot/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id. Returns alarms, current_date, dailyAvg, energy_consumed,
     error, firstmnthDate, live_date, monthlyAvg, msg, status.
 
     Origin: Daksh (merged 2026-11-21 from 54313d5, views/site_views.py)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/submeteringSnapshot/. Request fields: site_id. Response keys: alarms,
@@ -471,7 +470,7 @@ class SubmeteringSnapshotAPI(APIView):
             if not site_id:
                 return Response({'error': 'Site ID required'}, status=status.HTTP_400_BAD_REQUEST)
 
-            site = Site.objects.filter(id=site_id).values('live_date').first()
+            site = Site.objects.filter(id=as_id(site_id)).values('live_date').first()
             if not site:
                 return Response({'error': 'Site not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -742,13 +741,13 @@ class SubmeteringHourlyBarChartNew(APIView):
 
 
 class NewSubMeteringMonthlyTrendApi(APIView):
-    """API view for /api/newSubMeteringMonthlyTrend/ (POST; Open: no login (AllowAny)). Reads
+    """API view for /api/newSubMeteringMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads
     AisleGroup, DailySiteReading, Site. Takes site_id, user_type. Returns months, result,
     unit_consumed_avg_data, unit_consumed_data.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):

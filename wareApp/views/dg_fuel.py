@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import SiteDataAccess, SuperAdminOnly
 from wareApp.models import (
     AisleGroup,
     DailySiteReading,
@@ -41,7 +42,7 @@ class DgFuelConsumptionDataApi_new(APIView):
     Origin: Ashu (changed from main)
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @staticmethod
     def _row_value(row, key, default=None):
@@ -533,12 +534,12 @@ class DgFuelConsumptionDataApi_new(APIView):
 
 
 class FetchDGAlertData(APIView):
-    """API view for /api/dgFuelAlerts/ (POST; Open: no login (AllowAny)). Saves to DGAlertsData.
+    """API view for /api/dgFuelAlerts/ (POST; Super Admin only (2026-12-03)). Saves to DGAlertsData.
     Returns msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -1089,7 +1090,7 @@ class DgFuelConsumptionDataApiUsingLoconavAPI_new(APIView):
     Origin: Ashu (changed from main)
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -1307,14 +1308,14 @@ class DgFuelConsumptionDataApiUsingLoconavAPI_new(APIView):
 
 
 class DgFuelConsumptionDataCustomRangeApiUsingPushAPIs(APIView):
-    """API view for /api/fetchDGFuelDataCustomeRange/ (POST; Open: no login (AllowAny)). Reads
+    """API view for /api/fetchDGFuelDataCustomeRange/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads
     DgUnitConsumption, Site. Takes end_date, from_date, site_id. Returns data, dg_fuel_consumed,
     dg_fuel_data, dg_unit_data, dg_unit_per_litre, dg_unit_per_litre_data, error, fuel_level, name,
     provider_status, refuel_alert, status....
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @staticmethod
     def _normalized_alert_series(site_id, start_date, end_date):
@@ -1493,13 +1494,13 @@ class DgAlertsPushInterface(APIView):
 
 
 class DGFuelDataExcelExport(APIView):
-    """API view for /api/dgFuelDataExcelExport/ (POST; Open: no login (AllowAny)). Builds an Excel /
+    """API view for /api/dgFuelDataExcelExport/ (POST; Login required; customer users only their own sites (2026-12-03)). Builds an Excel /
     file download. Reads DGAlertsData, DgFuelConsumptionData, DgUnitConsumption, Site. Takes
     end_date, site_id, start_date. Returns msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/dgFuelDataExcelExport/. Request fields: end_date, site_id, start_date. Response
@@ -1629,14 +1630,13 @@ class DGFuelDataExcelExport(APIView):
 
 
 class DgFuelMonthlyTrend_test(APIView):
-    """API view for /api/dgFuelMonthlyTrend/, /api/fuel-data-trend-test (POST; Open: no login
-    (AllowAny)). Reads AisleGroup, DailySiteReading, DgUnitConsumption. Takes site_id. Returns
+    """API view for /api/dgFuelMonthlyTrend/, /api/fuel-data-trend-test (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup, DailySiteReading, DgUnitConsumption. Takes site_id. Returns
     dg_fuel_monthly, dg_unit_consumption_monthly, mains_unit_consumption_monthly, months, msg,
     status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/dgFuelMonthlyTrend/, /api/fuel-data-trend-test. Request fields: site_id. Response

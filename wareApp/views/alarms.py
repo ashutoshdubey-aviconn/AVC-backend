@@ -6,6 +6,7 @@ from django.db.models import Min, Sum
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.utility import as_id, bad_request
 from wareApp.models import AlarmNotifications
 from wareApp.serializers import AlarmListSerializer
 
@@ -26,7 +27,9 @@ class AlarmsList(APIView):
 
         Origin: Ashu (changed from main)
         """
-        site = int(request.data.get("siteId"))
+        site = as_id(request.data.get("siteId"))
+        if site is None:
+            return bad_request("Give a valid siteId.")
         alarms = AlarmNotifications.objects.filter(site_id=site, is_active=True)
 
         def total(queryset):

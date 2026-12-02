@@ -224,6 +224,9 @@ ALARM_EMAIL_DEFAULT_TO = config("ALARM_EMAIL_DEFAULT_TO", default="", cast=_host
 # update per gateway per STORE window, e-mail at most once per EMAIL window.
 GATEWAY_OVERHEAT_STORE_SECONDS = config("GATEWAY_OVERHEAT_STORE_SECONDS", default=60, cast=int)
 GATEWAY_OVERHEAT_EMAIL_SECONDS = config("GATEWAY_OVERHEAT_EMAIL_SECONDS", default=3600, cast=int)
+# Key the provisioning script sends in its Authorization header (wareApp/api_access.py,
+# 2026-12-03). Empty: provisioning APIs need a Super Admin token.
+PROVISIONING_API_KEY = config("PROVISIONING_API_KEY", default="")
 # Alarm lists (wareApp/alarm_feed.py): only issues seen within this many days
 # are shown; 0 shows every active issue.
 ALARM_FEED_MAX_AGE_DAYS = config("ALARM_FEED_MAX_AGE_DAYS", default=30, cast=int)

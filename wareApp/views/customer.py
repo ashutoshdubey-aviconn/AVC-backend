@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 
 from django.db.models import Count, Q
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -21,24 +21,27 @@ from wareApp.models import (
 from rest_framework.authtoken.models import Token
 
 from wareApp.serializers import CustomerInfoSerializer, SiteSerializer
-from wareApp.site_visibility import visible_sites
+from wareApp.site_visibility import hides_hidden_sites, visible_sites
 from wareApp.utility import entryExit, logger
 
 
 class CustomerView(APIView):
-    """API view for /api/customer/ (GET; Open: no login (AllowAny)). Reads CustomerInfo. Returns data.
+    """API view for /api/customer/ (GET; Login required (2026-12-03)). Reads CustomerInfo. Returns data.
 
-    Origin: main (unchanged)
+    Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request, *args):
-        """GET /api/customer/. No request fields. Response keys: data.
+        """GET /api/customer/. No request fields. Response keys: data. A customer user (types 4 / 5)
+        gets only their own record (2026-12-03: it listed every customer, open to anyone).
 
-        Origin: main (unchanged)
+        Origin: Ashu (changed from main)
         """
         customer = CustomerInfo.objects.all()
+        if hides_hidden_sites(request.user):
+            customer = customer.filter(customer=request.user)
         logger.debug(customer)
         customer_serializer = CustomerInfoSerializer(customer, many=True)
         logger.debug(customer)

@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import SiteDataAccess
 from wareApp.models import (
     AisleGroup,
     AlarmNotifications,
@@ -21,7 +22,7 @@ from wareApp.models import (
     Site,
     SiteBaseline,
 )
-from wareApp.utility import entryExit, logger
+from wareApp.utility import as_id, entryExit, logger
 
 
 class ParticularSiteSnapshotEnergySavingApi(APIView):
@@ -454,12 +455,12 @@ class EnergySavingMonthlyBarChartOld(APIView):
 
 
 class EnergySavingMonthlyTrendApi(APIView):
-    """API view for /api/savingMonthlyTrend/ (POST; Open: no login (AllowAny)). Reads AisleGroup,
+    """API view for /api/savingMonthlyTrend/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, Site. Takes site_id, user_type. Returns error.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -1326,13 +1327,13 @@ class EnergySavingsHourlyBarChart(APIView):
 
 
 class EnergySavingsHourlyBarChartV2(APIView):
-    """API view for /api/hourlySavingData/ (POST; Open: no login (AllowAny)). Reads AisleGroup,
+    """API view for /api/hourlySavingData/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     DailySiteReading, HourlySiteReading, Site, SiteBaseline. Takes date, site_id. Returns Data,
     Hours, SavingData, msg, result.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/hourlySavingData/. Request fields: date, site_id. Response keys: Data, Hours,
@@ -1346,7 +1347,7 @@ class EnergySavingsHourlyBarChartV2(APIView):
         logger.debug("%s %s", "function start time is:", start_time)
 
         try:
-            site = Site.objects.get(id=site_id)
+            site = Site.objects.get(id=as_id(site_id))
         except Site.DoesNotExist:
             return Response({"result": 0, "msg": "Site not found"}, status=404)
 
@@ -2028,13 +2029,12 @@ class EnergySavingMonthlyBarChart(APIView):
 
 
 class EnergySavingMonthlyBarChart_new(APIView):
-    """API view for /api/savingMonthly/, /api/dailyData_test/, /api/monthly/data/test (POST; Open: no
-    login (AllowAny); no rate limit). Reads AisleGroup, DailySiteReading, Site, SiteBaseline. Takes
+    """API view for /api/savingMonthly/, /api/dailyData_test/, /api/monthly/data/test (POST; Login required; customer users only their own sites (2026-12-03); no rate limit). Reads AisleGroup, DailySiteReading, Site, SiteBaseline. Takes
     from_date, site_id, till_date, user_type. Returns Data, Dates, SavingData, msg, result, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
     throttle_classes = []
 
     @entryExit
@@ -2162,13 +2162,13 @@ class EnergySavingMonthlyBarChart_new(APIView):
 
 
 class DownloadExcel_new(APIView):
-    """API view for /api/DownloadExcel/, /api/dataConsExcelTest/ (POST; Open: no login (AllowAny)).
+    """API view for /api/DownloadExcel/, /api/dataConsExcelTest/ (POST; Login required; customer users only their own sites (2026-12-03)).
     Builds an Excel / file download. Reads AisleGroup, DailySiteReading. Takes end_date, from_date,
     site_id, user_type. Returns message.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/DownloadExcel/, /api/dataConsExcelTest/. Request fields: end_date, from_date,
@@ -2757,7 +2757,7 @@ class EnergySavingsHourlyBarChartVB(APIView):
     Origin: Ashu (changed from main)
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/hourly/data/test. Request fields: date, site_id. Response keys: Data, Hours,
@@ -2771,7 +2771,7 @@ class EnergySavingsHourlyBarChartVB(APIView):
         logger.debug("%s %s", "function start time is:", start_time)
 
         try:
-            site = Site.objects.get(id=site_id)
+            site = Site.objects.get(id=as_id(site_id))
         except Site.DoesNotExist:
             return Response({"result": 0, "msg": "Site not found"}, status=404)
 
@@ -2883,13 +2883,13 @@ class EnergySavingsHourlyBarChartVB(APIView):
 
 
 class DownloadExcelVB(APIView):
-    """API view for /api/download/excel/test (POST; Open: no login (AllowAny)). Builds an Excel / file
+    """API view for /api/download/excel/test (POST; Login required; customer users only their own sites (2026-12-03)). Builds an Excel / file
     download. Reads AisleGroup, DailySiteReading, SiteBaseline. Takes end_date, from_date, site_id,
     user_type. Returns message.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/download/excel/test. Request fields: end_date, from_date, site_id, user_type.

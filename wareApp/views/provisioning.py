@@ -3,21 +3,21 @@
 from datetime import datetime
 
 from django.contrib.auth.hashers import make_password
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import ProvisioningAccess
 from wareApp.models import AisleGroup, CustomerInfo, HomeGatewayId, Site, User
 from wareApp.utility import entryExit, logger
 
 
 class FetchAllCustomers(APIView):
-    """API view for /api/fetchAllCustomers/ (GET; Open: no login (AllowAny)). Reads User. Returns data,
+    """API view for /api/fetchAllCustomers/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads User. Returns data,
     msg, status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):
@@ -39,13 +39,13 @@ class FetchAllCustomers(APIView):
 
 
 class CreateCustomerUsingProvisioning(APIView):
-    """API view for /api/createCustomer/ (POST; Open: no login (AllowAny)). Saves to CustomerInfo,
+    """API view for /api/createCustomer/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to CustomerInfo,
     User. Takes customer_contact, customer_email, customer_name. Returns error, msg, status,
     user_id.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -84,12 +84,12 @@ class CreateCustomerUsingProvisioning(APIView):
 
 
 class CreateSiteUsingProvisioning(APIView):
-    """API view for /api/createSite/ (POST; Open: no login (AllowAny)). Saves to Site. Reads User.
+    """API view for /api/createSite/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to Site. Reads User.
     Takes customer_id, site_location, site_name, site_type. Returns msg, site_id, status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -120,12 +120,12 @@ class CreateSiteUsingProvisioning(APIView):
 
 
 class FetchAllSitesForProvisoning(APIView):
-    """API view for /api/allSitesList/ (GET; Open: no login (AllowAny)). Reads Site. Returns data,
+    """API view for /api/allSitesList/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads Site. Returns data,
     status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):
@@ -149,13 +149,13 @@ class FetchAllSitesForProvisoning(APIView):
 
 
 class CreateAisleGroupUsingProvisioning(APIView):
-    """API view for /api/createAisleGroups/ (POST; Open: no login (AllowAny)). Saves to AisleGroup.
+    """API view for /api/createAisleGroups/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to AisleGroup.
     Reads Site. Takes aisle_name, power_source, site_id, site_type. Returns aisle_id, error, msg,
     status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -200,13 +200,13 @@ class CreateAisleGroupUsingProvisioning(APIView):
 
 
 class CreateHomeGatewayIdUsingProvisioning(APIView):
-    """API view for /api/createHomeGatewayId/ (POST; Open: no login (AllowAny)). Saves to
+    """API view for /api/createHomeGatewayId/ (POST; Super Admin login or provisioning key (2026-12-03)). Saves to
     HomeGatewayId. Reads Site. Takes home_gateway_name, monitoring_port, rssh_port, site_id. Returns
     error, msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -246,12 +246,12 @@ class CreateHomeGatewayIdUsingProvisioning(APIView):
 
 
 class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
-    """API view for /api/fetchAisleGroups/ (POST; Open: no login (AllowAny)). Reads AisleGroup. Takes
+    """API view for /api/fetchAisleGroups/ (POST; Super Admin login or provisioning key (2026-12-03)). Reads AisleGroup. Takes
     site_id. Returns data, error, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -269,12 +269,12 @@ class FetchAisleGroupsForParticularSiteUsingProvisioning(APIView):
 
 
 class FetchHGID(APIView):
-    """API view for /api/fetchHomeGatewayId/ (GET; Open: no login (AllowAny)). Reads HomeGatewayId.
+    """API view for /api/fetchHomeGatewayId/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads HomeGatewayId.
     Takes site_id. Returns msg, status.
 
     Origin: Ashu
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def get(self, request):
         """GET /api/fetchHomeGatewayId/. Request fields: site_id. Response keys: msg, status.
@@ -312,12 +312,12 @@ class FetchHGID(APIView):
 
 
 class FetchParticularCustomerUsingProvisioningScript(APIView):
-    """API view for /api/fetchParticularCustomer/ (POST; Open: no login (AllowAny)). Reads User. Takes
+    """API view for /api/fetchParticularCustomer/ (POST; Super Admin login or provisioning key (2026-12-03)). Reads User. Takes
     id. Returns contact, email, status, username.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -340,12 +340,12 @@ class FetchParticularCustomerUsingProvisioningScript(APIView):
 
 
 class FetchLastRsshPort(APIView):
-    """API view for /api/fetchLastRsshPort/ (GET; Open: no login (AllowAny)). Reads HomeGatewayId.
+    """API view for /api/fetchLastRsshPort/ (GET; Super Admin login or provisioning key (2026-12-03)). Reads HomeGatewayId.
     Returns rssh_port, status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [ProvisioningAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def get(self, request):

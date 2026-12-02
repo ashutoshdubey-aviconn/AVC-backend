@@ -60,3 +60,37 @@ def entryExit(aFunc):
         return result
 
     return loggedFunc
+
+
+def as_id(value):
+    """Whole-number id from a request value, or None (missing, empty or not a number). Lets a
+    view answer 400 / 404 instead of crashing on ``Site.objects.get(id="abc")`` (2026-12-03 review).
+
+    Origin: Ashu
+    """
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_day(value, fmt="%Y/%m/%d"):
+    """``datetime`` from a request date string, or None when missing or in another format.
+
+    Origin: Ashu
+    """
+    from datetime import datetime
+
+    try:
+        return datetime.strptime(str(value).strip(), fmt)
+    except (TypeError, ValueError):
+        return None
+
+
+def bad_request(message, **extra):
+    """HTTP 400 with ``status`` 400 and the message in ``error`` and ``msg`` (the old views read
+    either).
+
+    Origin: Ashu
+    """
+    return Response({"status": 400, "result": 0, "error": message, "msg": message, **extra}, status=400)

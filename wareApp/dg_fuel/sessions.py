@@ -431,7 +431,7 @@ def _persist_provider_alerts(
                         aisle_group=unit.aisle_group,
                     )
         except Exception:
-            pass
+            logger.exception("DG fuel: storing the provider refuel / theft alerts failed (site %s, unit %s)", getattr(site, "id", site), getattr(unit, "id", None))
     elif provider == "loconav":
         try:
             report = _fetch_loconav_report(
@@ -461,7 +461,7 @@ def _persist_provider_alerts(
                         aisle_group=unit.aisle_group,
                     )
         except Exception:
-            pass
+            logger.exception("DG fuel: storing the provider refuel / theft alerts failed (site %s, unit %s)", getattr(site, "id", site), getattr(unit, "id", None))
 
 
 def attempt_fetch_for_unit(
@@ -635,7 +635,7 @@ def attempt_fetch_for_unit(
                     severity=as_float(unit.dg_fuel_consumption),
                 )
         except Exception:
-            pass
+            logger.exception("DG fuel: raising the Fuel Drain alarm failed (site %s, unit %s)", getattr(site, "id", site), getattr(unit, "id", None))
 
     _persist_provider_alerts(site, unit, provider, vehicle_number)
 

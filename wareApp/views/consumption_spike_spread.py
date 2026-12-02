@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.utility import as_id
 from wareApp import consumption_spike_spread
 from wareApp.models import ConsumptionSpikeSpread, Site
 
@@ -96,13 +97,13 @@ class ConsumptionSpikeSpreadApi(APIView):
         now = datetime.now()
         try:
             if data.get("undo"):
-                spread = ConsumptionSpikeSpread.objects.filter(id=data.get("undo")).first()
+                spread = ConsumptionSpikeSpread.objects.filter(id=as_id(data.get("undo"))).first()
                 if spread is None:
                     return Response({"status": 400, "error": "unknown spread id"}, status=400)
                 reverted = consumption_spike_spread.undo(spread, request.user)
                 return Response({"status": 200, "undone": spread.id, "hours_reverted": reverted,
                                  "estimated_hours_removed": reverted})
-            site = Site.objects.filter(id=data.get("site_id")).first()
+            site = Site.objects.filter(id=as_id(data.get("site_id"))).first()
             if site is None:
                 return Response({"status": 400, "error": "unknown site_id"}, status=400)
             if str(data.get("history", "")).lower() in ("1", "true", "yes"):

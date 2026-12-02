@@ -17,7 +17,7 @@ from wareApp.models import (
 )
 from wareApp.serializers import SiteSerializer
 from wareApp.site_visibility import can_see, visible_sites
-from wareApp.utility import entryExit, logger
+from wareApp.utility import as_id, bad_request, entryExit, logger, parse_day
 
 
 class SiteTotalGraphDataDaily(APIView):
@@ -42,7 +42,9 @@ class SiteTotalGraphDataDaily(APIView):
         logger.debug("%s %s", "from date: ", from_date)
         site_id = data.get("site_id", " ")
         logger.debug("%s %s", "This is the site id: ", site_id)
-        site = Site.objects.get(id=int(site_id))
+        site = Site.objects.filter(id=as_id(site_id)).first()
+        if site is None:
+            return bad_request("Give a valid site_id.")
         logger.debug("%s %s", "site: ", site)
         try:
             from_date = datetime.strptime(from_date, "%Y/%m/%d")
@@ -287,7 +289,9 @@ class SiteTotalGraphDataHourlyWHTM(APIView):
         """
         data = request.data
         date, site_id = data.get("date", ""), data.get("site_id", "")
-        date = datetime.strptime(date, "%Y/%m/%d")
+        date = parse_day(date)
+        if date is None:
+            return bad_request("date must be YYYY/MM/DD.")
         try:
             hourlyData, hours = [], ["{:02d}:00".format(i) for i in range(24)]
             rooms = list(

@@ -24,6 +24,10 @@ from wareApp.views import (
 class DgFuelGraphApiTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        # The DG fuel graph APIs need a login since 2026-12-03 (wareApp/api_access.py).
+        from wareApp.models import User
+        self.admin = User.objects.create(username="dg-admin", UserType=1)
+        self.client.force_authenticate(self.admin)
         self.site = Site.objects.create(
             site_name="DG graph API test site",
             partner_dg_fuel_id="353691846842382",
@@ -119,8 +123,10 @@ class DgFuelGraphApiTests(TestCase):
         return SimpleNamespace(filter=lambda *args, **kwargs: rows)
 
     def make_json_request(self, path, payload, remote_addr):
+        from rest_framework.test import force_authenticate
         request = APIRequestFactory().post(path, payload, format="json")
         request.META["REMOTE_ADDR"] = remote_addr
+        force_authenticate(request, user=self.admin)   # login needed since 2026-12-03
         return request
 
     def api_post(self, path, payload):

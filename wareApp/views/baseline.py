@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from wareApp import baseline_setup
 from wareApp.models import AisleGroup, DailySiteReading, Site, SiteBaseline
-from wareApp.utility import entryExit, logger
+from wareApp.utility import as_id, entryExit, logger
 
 
 def _one_per_name(aisles):
@@ -333,7 +333,7 @@ class BaselineSetup(APIView):
         if request.user.UserType != 1:
             raise PermissionDenied("Only Super_Admin users can set baselines.")
         data = request.data
-        site = Site.objects.filter(id=data.get("site_id")).first()
+        site = Site.objects.filter(id=as_id(data.get("site_id"))).first()
         if site is None:
             return Response({"status": 400, "error": "unknown site_id"}, status=400)
         try:

@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import SiteDataAccess
 from wareApp.models import (
     AisleGroup,
     DailyLoadData,
@@ -176,12 +177,12 @@ class LoadGraphApiForHourlyData(APIView):
 
 
 class LoadGraphApiForDailyData(APIView):
-    """API view for /api/dailyLoadGraph/ (POST; Open: no login (AllowAny)). Reads DailyLoadData. Takes
+    """API view for /api/dailyLoadGraph/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads DailyLoadData. Takes
     date, site_id. Returns data, msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/dailyLoadGraph/. Request fields: date, site_id. Response keys: data, msg, status.
@@ -633,12 +634,12 @@ class LoadGraphApiForMainsDgDailyData(APIView):
 
 
 class LoadDataApi(APIView):
-    """API view for /api/loadData/test/ (POST; Open: no login (AllowAny)). Reads HourlyLoadData. Takes
+    """API view for /api/loadData/test/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads HourlyLoadData. Takes
     aisle_id, date. Returns data, error, message, status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/loadData/test/. Request fields: aisle_id, date. Response keys: data, error,
@@ -749,12 +750,12 @@ class LoadDataApiMultipleSource(APIView):
 
 
 class LoadDataApiMultipleSourceV2(APIView):
-    """API view for /api/loadDataPowerSource/test (POST; Open: no login (AllowAny)). Reads AisleGroup,
+    """API view for /api/loadDataPowerSource/test (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup,
     HourlyLoadData. Takes date, site_id. Returns data, error, message, status.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/loadDataPowerSource/test. Request fields: date, site_id. Response keys: data,
@@ -850,12 +851,12 @@ class LoadDataApiMultipleSourceV2(APIView):
 
 
 class LiveDataApi(APIView):
-    """API view for /api/liveLoadData/test (POST; Open: no login (AllowAny)). Reads RawLoadData. Takes
+    """API view for /api/liveLoadData/test (POST; Login required; customer users only their own sites (2026-12-03)). Reads RawLoadData. Takes
     epoch_time, site_id. Returns message.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/liveLoadData/test. Request fields: epoch_time, site_id. Response keys: message.
@@ -881,13 +882,13 @@ class LiveDataApi(APIView):
 
 
 class LoadDataExcelDownloadMonthlyRange(APIView):
-    """API view for /api/loadDataExcel/test (POST; Open: no login (AllowAny)). Builds an Excel / file
+    """API view for /api/loadDataExcel/test (POST; Login required; customer users only their own sites (2026-12-03)). Builds an Excel / file
     download. Reads DailyLoadData, HourlyLoadData, MainsDgLoadData, MonthlyLoadSharePercentage,
     RawLoadData, Site. Takes end_date, from_date, graph_type, site_id. Returns data, msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/loadDataExcel/test. Request fields: end_date, from_date, graph_type, site_id.

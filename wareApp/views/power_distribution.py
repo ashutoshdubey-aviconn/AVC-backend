@@ -5,10 +5,10 @@ from datetime import datetime, timedelta
 from django.db.models import Sum
 from django.db.models.functions import TruncMonth
 from rest_framework import status
-from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from wareApp.api_access import SiteDataAccess
 from wareApp.models import (
     AisleGroup,
     DailySiteReading,
@@ -16,7 +16,7 @@ from wareApp.models import (
     Site,
     SupplyLoadTimeShare,
 )
-from wareApp.utility import entryExit, logger
+from wareApp.utility import as_id, bad_request, entryExit, logger, parse_day
 
 
 class PowerSourceDistributionMonthlyBarChartTime(APIView):
@@ -36,8 +36,9 @@ class PowerSourceDistributionMonthlyBarChartTime(APIView):
         site_id = data.get("site_id", "")
         from_date = data.get("from_date", "")
         till_date = data.get("till_date", "")
-        fromDate = datetime.strptime(from_date, "%Y/%m/%d")
-        tillDate = datetime.strptime(till_date, "%Y/%m/%d")
+        fromDate, tillDate = parse_day(from_date), parse_day(till_date)
+        if fromDate is None or tillDate is None:
+            return bad_request("from_date and till_date must be YYYY/MM/DD.")
         logger.debug("%s %s %s %s", "fromDate : ", fromDate, " tillDate: ", tillDate)
         currentDate = datetime.now()
         logger.debug("%s %s", "currentDate: ", currentDate)
@@ -152,8 +153,9 @@ class PowerDistributionHourlyBarChartTime(APIView):
         """
         data = request.data
         site_id = data.get("site_id", "")
-        date = data.get("date", "")
-        date = datetime.strptime(date, "%Y/%m/%d")
+        date = parse_day(data.get("date", ""))
+        if date is None:
+            return bad_request("date must be YYYY/MM/DD.")
         hourList = []
         dataList = []
         for power_source in (
@@ -226,7 +228,9 @@ class PowerSourceDistributionMonthlyBarChart(APIView):
         logger.debug("%s %s", "from date: ", from_date)
         site_id = data.get("site_id", " ")
         logger.debug("%s %s", "This is the site id: ", site_id)
-        site = Site.objects.get(id=int(site_id))
+        site = Site.objects.filter(id=as_id(site_id)).first()
+        if site is None:
+            return bad_request("Give a valid site_id.")
         logger.debug("%s %s", "site: ", site)
         try:
             from_date = datetime.strptime(from_date, "%Y/%m/%d")
@@ -390,13 +394,12 @@ class PowerDistributionHourlyBarChart(APIView):
 
 
 class PowerDistributionPieChartV2(APIView):
-    """API view for /api/getPowerSrcDistData/, /api/power-distribution/test/ (POST; Open: no login
-    (AllowAny)). Reads AisleGroup, DailySiteReading. Takes month, selected_month, selected_year,
+    """API view for /api/getPowerSrcDistData/, /api/power-distribution/test/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup, DailySiteReading. Takes month, selected_month, selected_year,
     siteId, site_id, year. Returns error, msg, status.
 
     Origin: Ashu (changed from main)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @staticmethod
     def _parse_month_year(data):
@@ -524,12 +527,12 @@ class PowerDistributionPieChartV2(APIView):
 
 
 class PowerSource(APIView):
-    """API view for /api/listPowerSource/test/ (POST; Open: no login (AllowAny)). Reads AisleGroup.
+    """API view for /api/listPowerSource/test/ (POST; Login required; customer users only their own sites (2026-12-03)). Reads AisleGroup.
     Takes site_id. Returns data, error, message, result.
 
     Origin: main (unchanged)
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SiteDataAccess]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def post(self, request):
         """POST /api/listPowerSource/test/. Request fields: site_id. Response keys: data, error,
@@ -539,7 +542,9 @@ class PowerSource(APIView):
         """
         data = request.data
         try:
-            site = data.get("site_id")
+            site = as_id(data.get("site_id"))
+            if site is None:
+                return bad_request("Give a valid site_id.")
             sources = AisleGroup.objects.filter(site_id=site, is_this_power_source=True)
 
             response = [

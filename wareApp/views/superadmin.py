@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from wareApp.alarm_feed import active_alarms
 from wareApp.models import DailySiteReading, Site, User
-from wareApp.utility import logger
+from wareApp.utility import as_id, bad_request, logger
 
 
 class FetchAllCustomersForSuperAdmin(APIView):
@@ -165,7 +165,9 @@ class SuperAdminSnapShot(APIView):
         date = previous_date.strftime("%Y/%m/%d")
         # enddate = datetime.strptime(end_date, "%Y/%m/%d")
         # print("end_date :",enddate)
-        super_user = User.objects.get(id=user_id)
+        super_user = User.objects.filter(id=as_id(user_id)).first()
+        if super_user is None:
+            return bad_request("Give a valid user_id.")
         logger.debug("%s %s", "super_user :", super_user)
         all_users = User.objects.filter(UserType=4)
         all_users_id = [i.id for i in all_users]

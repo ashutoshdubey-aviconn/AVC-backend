@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from wareApp.api_access import SuperAdminOnly
 from wareApp.gateway_overheat import InvalidOverheatAlert, parse_alert, record_overheat
 from wareApp.models import (
     AisleGroup,
@@ -33,19 +34,19 @@ from wareApp.models import (
     User,
 )
 from wareApp.serializers import MeterDisconnectionEventSerializer
-from wareApp.utility import entryExit
+from wareApp.utility import as_id, bad_request, entryExit
 
 logger = logging.getLogger(__name__)
 
 
 class SiteConsumptionPingApi(APIView):
-    """API view for /api/siteConsumptionPingsMosquitto/ (POST; Open: no login (AllowAny)). Reads
+    """API view for /api/siteConsumptionPingsMosquitto/ (POST; Super Admin only (2026-12-03)). Reads
     CustomerSiteManager, Site, SiteConsumptionPing, User. Takes id, siteId. Returns data, msg,
     result.
 
     Origin: Ashu
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     @entryExit
     def post(self, request):
@@ -73,8 +74,10 @@ class SiteConsumptionPingApi(APIView):
                     else:
                         user_sites = Site.objects.filter(customer=customer)
                     pings = pings.filter(site__in=user_sites)
-                except Exception as e:
-                    pass
+                except Exception:
+                    # Unknown user / no site list: nothing, not every site's pings (2026-12-03).
+                    logger.warning("Pings: no sites for user id %r", user_id)
+                    pings = pings.none()
 
             response_data = []
             for p in pings:
@@ -105,13 +108,13 @@ class SiteConsumptionPingApi(APIView):
 
 
 class SiteCeleryPingApi(APIView):
-    """API view for /api/siteCeleryPings/ (POST; Open: no login (AllowAny)). Reads CustomerSiteManager,
+    """API view for /api/siteCeleryPings/ (POST; Super Admin only (2026-12-03)). Reads CustomerSiteManager,
     Site, SiteCeleryPing, User. Takes id, page, page_size, siteId. Returns data, msg, page,
     page_size, pagination, result, total.
 
     Origin: Ashu
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
     authentication_classes = []
 
     @entryExit
@@ -157,7 +160,9 @@ class SiteCeleryPingApi(APIView):
                         user_sites = Site.objects.filter(customer=customer)
                     qs = qs.filter(site__in=user_sites)
                 except Exception:
-                    pass
+                    # Unknown user / no site list: nothing, not every site's pings (2026-12-03).
+                    logger.warning("Celery pings: no sites for user id %r", user_id)
+                    qs = qs.none()
 
             # Optimize: annotate a sort key for zero consumption and let DB do ordering.
             from django.db.models import Case, IntegerField, When
@@ -232,12 +237,12 @@ class SiteCeleryPingApi(APIView):
 
 
 class SiteAisleGroupsWithLastEntries(APIView):
-    """API view for /api/sitesWithAisleGroupsLastEntries/ (GET, POST; Open: no login (AllowAny)). Reads
+    """API view for /api/sitesWithAisleGroupsLastEntries/ (GET, POST; Super Admin only (2026-12-03)). Reads
     AisleGroup, DailySiteReading, HourlySiteReading, Site. Takes site_id. Returns data, result.
 
     Origin: Ashu
     """
-    permission_classes = [AllowAny]
+    permission_classes = [SuperAdminOnly]   # was AllowAny (closed 2026-12-03, wareApp/api_access.py)
 
     def _serialize_daily_entry(self, daily_entry):
         """Latest daily reading of an aisle as JSON, or None.
@@ -546,7 +551,9 @@ class MeterDisconnectionListView(APIView):
         to_date = request.query_params.get("to")
 
         if logged_site_id:
-            queryset = queryset.filter(logged_site_id=logged_site_id)
+            if as_id(logged_site_id) is None:
+                return bad_request("site_id must be a number.")
+            queryset = queryset.filter(logged_site_id=as_id(logged_site_id))
         if meter_number:
             queryset = queryset.filter(meter_number=meter_number)
         if meter_id:
@@ -768,7 +775,7 @@ class HomeGatewayStatusApi(APIView):
             # Find or create the HomeGatewayStatus object
             if status_id:
                 try:
-                    obj = HomeGatewayStatus.objects.get(id=status_id)
+                    obj = HomeGatewayStatus.objects.get(id=as_id(status_id))
                 except HomeGatewayStatus.DoesNotExist:
                     return Response(
                         {
