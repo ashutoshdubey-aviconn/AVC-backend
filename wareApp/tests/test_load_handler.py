@@ -162,6 +162,20 @@ class LoadHandlerTests(SimpleTestCase):
         self.assertEqual(saved, 5)
         raise_alarm.assert_called_once()
 
+    def test_source_with_spaces_gives_a_safe_cache_key(self):
+        import warnings
+        site = SimpleNamespace(**self.VOLT_SITE)
+        from django.core.cache import cache
+        cache.clear()
+        with warnings.catch_warnings(record=True) as caught, \
+                patch("wareApp.mqtt.load.SiteLoadParameters.objects.create"), \
+                patch("wareApp.mqtt.load.raise_power_alarm"):
+            warnings.simplefilter("always")
+            load._record_voltage_alarm(site, {"r_volt": 230.0, "y_volt": 230.0, "b_volt": 230.0,
+                                              "power_source": "Mains Supply", "meter_number": 1}, 0,
+                                       load._voltage_thresholds(site, 0))
+        self.assertFalse([w for w in caught if "CacheKeyWarning" in type(w.message).__name__])
+
     def test_normal_voltage_is_not_saved(self):
         site = SimpleNamespace(**self.VOLT_SITE)
         saved, raise_alarm = self.run_voltage(site, [200.0] * 20, 0)

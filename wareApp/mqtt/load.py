@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime, timedelta
 
 from django.conf import settings
@@ -173,7 +174,9 @@ def _record_voltage_alarm(site, values, parameter_type, thresholds):
 
     Origin: Ashu
     """
-    key = (f"voltage-run:{site.id}:{values['power_source']}:{values['meter_number']}:{parameter_type}")
+    # Source names contain spaces ("Mains Supply"); keep the cache key to safe characters.
+    source = re.sub(r"[^A-Za-z0-9_.-]", "_", str(values["power_source"]))
+    key = f"voltage-run:{site.id}:{source}:{values['meter_number']}:{parameter_type}"
     if not _voltage_crossed(values, parameter_type, thresholds):
         cache.delete(key)
         return
