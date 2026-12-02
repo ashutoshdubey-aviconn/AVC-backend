@@ -29,10 +29,9 @@ __all__ = ["AisleLightsApi"]
 
 logger = logging.getLogger(__name__)
 
-MAX_WATT = 5000
-MAX_COUNT = 100000
-MAX_GROUPS = 50
-MAX_BUFFER_PERCENT = 500
+MAX_BUFFER_PERCENT = light_capacity.MAX_BUFFER_PERCENT
+_whole = light_capacity.whole_number
+parse_groups = light_capacity.parse_groups
 
 
 def _site(site_id):
@@ -44,42 +43,6 @@ def _site(site_id):
         return Site.objects.get(id=int(site_id))
     except (TypeError, ValueError, Site.DoesNotExist):
         return None
-
-
-def _whole(value, field, low, high):
-    """Whole number from the request between low and high; ValueError naming the field otherwise.
-
-    Origin: Ashu
-    """
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        raise ValueError(f"{field} must be a number.")
-    if number != int(number) or not low <= number <= high:
-        raise ValueError(f"{field} must be a whole number from {low} to {high}.")
-    return int(number)
-
-
-def parse_groups(raw):
-    """``[(label, watt, count)]`` from the request's groups list; ValueError with a clear message.
-
-    Origin: Ashu
-    """
-    if not isinstance(raw, list):
-        raise ValueError("groups must be a list of {label, watt, count}.")
-    if len(raw) > MAX_GROUPS:
-        raise ValueError(f"At most {MAX_GROUPS} light groups per aisle.")
-    groups = []
-    for i, item in enumerate(raw, start=1):
-        if not isinstance(item, dict):
-            raise ValueError(f"Group {i} must be {{label, watt, count}}.")
-        label = str(item.get("label") or "").strip()
-        if len(label) > 50:
-            raise ValueError(f"Group {i}: label is longer than 50 characters.")
-        watt = _whole(item.get("watt"), f"Group {i}: watt", 1, MAX_WATT)
-        count = _whole(item.get("count"), f"Group {i}: count", 1, MAX_COUNT)
-        groups.append((label, watt, count))
-    return groups
 
 
 def _round(value):
@@ -182,10 +145,7 @@ class AisleLightsApi(APIView):
                     return Response({"status": 400, "msg": "aisle_id is not an aisle of this site."}, status=400)
                 groups = parse_groups(data.get("groups"))
                 with transaction.atomic():
-                    AisleLight.objects.filter(aisle=aisle).delete()
-                    AisleLight.objects.bulk_create(
-                        [AisleLight(aisle=aisle, label=label, watt=watt, count=count) for label, watt, count in groups]
-                    )
+                    light_capacity.save_groups(aisle, groups)
                 msg = f"Lights saved for {aisle.aisleGroupName}."
                 logger.info("Aisle lights saved: site=%s aisle=%s groups=%s user=%s",
                             site.id, aisle.id, groups, request.user.id)

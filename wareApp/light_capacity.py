@@ -133,3 +133,60 @@ def capacity(aisle, site=None, groups=None, day=None):
         hours=aisle_hours(site, aisle, day),
         buffer_percent=buffer_percent(site),
     )
+
+
+MAX_WATT = 5000
+MAX_COUNT = 100000
+MAX_GROUPS = 50
+MAX_BUFFER_PERCENT = 500
+
+
+def whole_number(value, field, low, high):
+    """Whole number from a request between low and high; ValueError naming the field otherwise.
+
+    Origin: Ashu
+    """
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be a number.")
+    if number != int(number) or not low <= number <= high:
+        raise ValueError(f"{field} must be a whole number from {low} to {high}.")
+    return int(number)
+
+
+def parse_groups(raw, where=""):
+    """``[(label, watt, count)]`` from a request's groups list; ValueError with a clear message.
+    ``where``: prefix for the messages (e.g. the aisle name).
+
+    Origin: Ashu
+    """
+    prefix = f"{where}: " if where else ""
+    if not isinstance(raw, list):
+        raise ValueError(f"{prefix}groups must be a list of {{label, watt, count}}.")
+    if len(raw) > MAX_GROUPS:
+        raise ValueError(f"{prefix}at most {MAX_GROUPS} light groups per aisle.")
+    groups = []
+    for i, item in enumerate(raw, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"{prefix}Group {i} must be {{label, watt, count}}.")
+        label = str(item.get("label") or "").strip()
+        if len(label) > 50:
+            raise ValueError(f"{prefix}Group {i}: label is longer than 50 characters.")
+        watt = whole_number(item.get("watt"), f"{prefix}Group {i}: watt", 1, MAX_WATT)
+        count = whole_number(item.get("count"), f"{prefix}Group {i}: count", 1, MAX_COUNT)
+        groups.append((label, watt, count))
+    return groups
+
+
+def save_groups(aisle, groups):
+    """Replace ``aisle``'s light groups with ``groups`` ([(label, watt, count)]; [] removes them).
+
+    Origin: Ashu
+    """
+    from wareApp.models import AisleLight
+
+    AisleLight.objects.filter(aisle=aisle).delete()
+    AisleLight.objects.bulk_create(
+        [AisleLight(aisle=aisle, label=label, watt=watt, count=count) for label, watt, count in groups]
+    )

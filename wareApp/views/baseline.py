@@ -311,6 +311,8 @@ class BaselineSetup(APIView):
      "overrides": {"1273": 45.0},                   # optional: baseline per leg
      "site_manager": {"name": .., "contact": .., "email": ..},   # optional
      "operation_hours": {"hours": 12, "start": "08:00", "end": "20:00"},  # optional: site NL hours
+     "lights": {"1273": [{"label": "Tube", "watt": 20, "count": 40}]},   # optional: light groups per leg
+     "light_buffer_percent": 20,                    # optional: buffer for other loads on top of the lights
      "apply": false}                                # false = preview (default)
 
     See wareApp/baseline_setup.py and docs/consumption/BASELINE_SETUP.md.
@@ -336,6 +338,7 @@ class BaselineSetup(APIView):
             the_plan = baseline_setup.plan(
                 site, data.get("sample_from"), data.get("sample_to"), data.get("effective_from"),
                 data.get("legs"), data.get("overrides"), operation_hours=data.get("operation_hours"),
+                lights=data.get("lights"), light_buffer_percent=data.get("light_buffer_percent"),
             )
             body = {"status": 200, "applied": False, "plan": the_plan.as_dict()}
             if str(data.get("apply", "")).lower() in ("1", "true", "yes"):

@@ -40,12 +40,14 @@ from django.db.models import Q
 
 from wareApp.models import (
     AisleGroup,
+    AisleLight,
     AlarmNotifications,
     DailySiteReading,
     HourlySiteReading,
     Site,
     SiteBaseline,
 )
+from wareApp import light_capacity
 from wareApp.mqtt.services.baseline import effective_hours, is_emergency_supply
 
 logger = logging.getLogger(__name__)
@@ -147,6 +149,21 @@ class AislePlan:
     warnings: list = field(default_factory=list)
     working_hours: float = 24
     hours: float = 24  # hours the daily baseline is spread over (24 for EL, else the NL operation hours)
+    # Light groups [(label, watt, count)]: the ones sent with the request, else the aisle's saved ones
+    # (2026-12-02); lights_given = sent with this request (saved on apply).
+    light_groups: list = field(default_factory=list)
+    lights_given: bool = False
+    buffer_percent: float = light_capacity.DEFAULT_BUFFER_PERCENT
+
+    def capacity(self):
+        """Lights capacity of the aisle with the planned hours and buffer (wareApp/light_capacity.py).
+
+        Origin: Ashu
+        """
+        return light_capacity.AisleCapacity(
+            groups=tuple(self.light_groups), supply="EL" if is_emergency_supply(self.aisle.aisleGroupName) else "NL",
+            hours=float(self.hours) if self.hours else None, buffer_percent=self.buffer_percent,
+        )
 
     @property
     def value(self):
@@ -174,6 +191,11 @@ class AislePlan:
             "hourly_baseline": None if self.value is None or not self.hours else round(self.value / self.hours, 3),
             "data_site_id": self.aisle.site_id,
             "data_site_name": getattr(self.aisle.site, "site_name", ""),
+            "lights": {
+                "groups": [{"label": label, "watt": watt, "count": count} for label, watt, count in self.light_groups],
+                "changed": self.lights_given,
+                **{key: value for key, value in self.capacity().as_dict().items() if key not in ("supply", "hours")},
+            },
             "warnings": self.warnings,
         }
 
@@ -192,6 +214,7 @@ class Plan:
     aisles: list
     errors: list = field(default_factory=list)
     operation_hours: dict = None  # new NL operation hours (parse_operation_hours), None = keep the site's
+    light_buffer_percent: int = None  # new buffer % for other loads on top of the lights, None = keep
     notes: list = field(default_factory=list)  # shown, never blocking (e.g. hours also change other aisles)
 
     def data_sites(self):
@@ -229,13 +252,15 @@ class Plan:
                 "site_ids": sorted(self.data_sites()),
             },
             "data_sites": [{"site_id": sid, "site_name": s.site_name} for sid, s in sorted(self.data_sites().items())],
+            "light_buffer_percent": {"current": light_capacity.buffer_percent(self.site),
+                                     "new": self.light_buffer_percent},
             "notes": self.notes,
             "errors": self.errors,
         }
 
 
 def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides=None, today=None,
-         operation_hours=None):
+         operation_hours=None, lights=None, light_buffer_percent=None):
     """Work out the baseline per aisle (and the hourly baseline with the new operation hours when
     given); changes nothing.
 
@@ -255,6 +280,15 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
         raise BaselineSetupError("effective_from cannot be in the future")
     overrides = {str(k): float(v) for k, v in (overrides or {}).items()}
     new_hours = parse_operation_hours(operation_hours)
+    # Lights per leg (2026-12-02): {leg_id: [{label, watt, count}, ...]}; [] removes an aisle's lights.
+    if lights is not None and not isinstance(lights, dict):
+        raise BaselineSetupError("lights must be {leg_id: [{label, watt, count}, ...]}")
+    lights = {str(leg): groups for leg, groups in (lights or {}).items()}
+    new_buffer = (
+        None if light_buffer_percent in (None, "")
+        else light_capacity.whole_number(light_buffer_percent, "light_buffer_percent", 0,
+                                         light_capacity.MAX_BUFFER_PERCENT)
+    )
 
     aisles = shown_aisles(site)
     if legs:
@@ -268,6 +302,12 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
     unknown = set(overrides) - {str(a.attached_leg_id) for a in aisles}
     if unknown:
         raise BaselineSetupError(f"overrides for unknown leg_id(s): {', '.join(sorted(unknown))}")
+    unknown = set(lights) - {str(a.attached_leg_id) for a in aisles}
+    if unknown:
+        raise BaselineSetupError(f"lights for unknown leg_id(s): {', '.join(sorted(unknown))}")
+    saved_lights = {}
+    for g in AisleLight.objects.filter(aisle__in=aisles).order_by("id"):
+        saved_lights.setdefault(g.aisle_id, []).append((g.label, g.watt, g.count))
 
     sample_days = [sample_from + timedelta(days=n) for n in range((sample_to - sample_from).days + 1)]
     legs_of = {str(a.attached_leg_id): a for a in aisles}
@@ -302,9 +342,16 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
         ).values_list("leg_id", "baseline_from")
     }
 
-    result = Plan(site, sample_from, sample_to, effective_from, [], operation_hours=new_hours)
+    result = Plan(site, sample_from, sample_to, effective_from, [], operation_hours=new_hours,
+                  light_buffer_percent=new_buffer)
     for leg, aisle in legs_of.items():
         item = AislePlan(aisle, override=overrides.get(leg))
+        if leg in lights:
+            item.light_groups = light_capacity.parse_groups(lights[leg], f"{aisle.aisleGroupName} ({leg})")
+            item.lights_given = True
+        else:
+            item.light_groups = saved_lights.get(aisle.id, [])
+        item.buffer_percent = float(new_buffer) if new_buffer is not None else light_capacity.buffer_percent(aisle.site)
         previous = (
             SiteBaseline.objects.filter(associated_site_id=aisle.site_id, leg_id=leg)
             .order_by("-baseline_from", "-id").values_list("working_hours", flat=True).first()
@@ -328,6 +375,11 @@ def plan(site, sample_from, sample_to, effective_from=None, legs=None, overrides
             if (leg, day) in meter_issues:
                 item.warnings.append(f"{day:%d %b}: Meter Reading Issue that day")
         item.average = sum(used) / len(used) if used else None
+        most = item.capacity().max_daily_kwh
+        if most is not None and item.value is not None and item.value > most:
+            item.warnings.append(
+                f"baseline {item.value:.2f} kWh is above the max the lights allow ({most:.2f} kWh/day)"
+            )
         if item.value is None:
             result.errors.append(f"{aisle.aisleGroupName} ({leg}): no usable sample day - give an override")
         if leg in later:
@@ -543,6 +595,13 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
                     target.nl_operation_start_time = the_plan.operation_hours["start"]
                     target.nl_operation_end_time = the_plan.operation_hours["end"]
                 data_site.save(update_fields=["nl_operation_hours", "nl_operation_start_time", "nl_operation_end_time"])
+        # Lights and their buffer (2026-12-02): only aisles whose lights came with the request.
+        for item in the_plan.aisles:
+            if item.lights_given:
+                light_capacity.save_groups(item.aisle, item.light_groups)
+        if the_plan.light_buffer_percent is not None:
+            Site.objects.filter(id__in={site.id, *data_sites}).update(
+                light_buffer_percent=the_plan.light_buffer_percent)
         changed = {"daily": 0, "hourly": 0}
         for site_id, legs in _legs_by_site([item.aisle for item in the_plan.aisles]).items():
             data_site = site if site_id == site.id else Site.objects.get(pk=site_id)
@@ -553,11 +612,13 @@ def apply(site, the_plan, manager=None, user=None, schedule_refresh=True):
                     lambda site_id=site_id, legs=legs: _schedule_refresh(site_id, the_plan.effective_from, legs))
     logger.warning(
         "Baseline setup applied: site=%s user=%s effective_from=%s sample=%s..%s values=%s backfill=%s "
-        "operation_hours=%s",
+        "operation_hours=%s lights=%s light_buffer_percent=%s",
         site.id, getattr(user, "username", None), the_plan.effective_from, the_plan.sample_from,
         the_plan.sample_to,
         {item.aisle.aisleGroupName: round(item.value, 2) for item in the_plan.aisles}, changed,
         the_plan.operation_hours,
+        {item.aisle.aisleGroupName: item.light_groups for item in the_plan.aisles if item.lights_given},
+        the_plan.light_buffer_percent,
     )
     return {"baselines": baselines, "backfill": changed, "site": {
         "is_live": site.is_live, "live_date": site.live_date, "baseline_date": site.baseline_date,

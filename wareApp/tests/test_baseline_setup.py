@@ -8,7 +8,7 @@ from django.test import TestCase
 from rest_framework.test import APIClient
 
 from wareApp import baseline_setup
-from wareApp.models import AisleGroup, DailySiteReading, HourlySiteReading, Site, SiteBaseline, User
+from wareApp.models import AisleGroup, AisleLight, DailySiteReading, HourlySiteReading, Site, SiteBaseline, User
 
 TODAY = date(2026, 11, 5)
 SAMPLE = (date(2026, 10, 29), date(2026, 10, 31))
@@ -240,6 +240,75 @@ class BaselineSetupApiTests(SetupData):
         bad = self.client.post("/api/baselineSetup/", {**self.body, "sample_to": "31-10-2026"}, format="json")
         self.assertEqual(bad.status_code, 400)
         self.assertIn("sample_to", bad.data["error"])
+
+
+class BaselineLightsTests(SetupData):
+    """Lights asked during the automatic baseline (2026-12-02): shown in the preview with the max units,
+    saved on apply; the buffer % too."""
+
+    def setUp(self):
+        super().setUp()
+        self.client = APIClient()
+        self.client.force_authenticate(User.objects.create(username="admin", UserType=1))
+        self.body = {"site_id": self.site.id, "sample_from": "2026/10/29", "sample_to": "2026/10/31",
+                     "overrides": {self.leg(self.el): 44.97}}
+
+    def aisle_of(self, response, name):
+        return next(a for a in response.data["plan"]["aisles"] if a["aisle_name"] == name)
+
+    def test_preview_shows_lights_and_warns_when_baseline_is_above_the_max(self):
+        # EL 24 h: 10 x 100 W = 1 kW -> 24 kWh, +20 % = 28.8 kWh/day; its baseline 44.97 is above.
+        body = {**self.body, "lights": {self.leg(self.el): [{"label": "Highbay", "watt": 100, "count": 10}]}}
+        preview = self.client.post("/api/baselineSetup/", body, format="json")
+        self.assertEqual(preview.status_code, 200, preview.data)
+        el = self.aisle_of(preview, "MTS-EL")
+        self.assertEqual(el["lights"]["groups"], [{"label": "Highbay", "watt": 100, "count": 10}])
+        self.assertTrue(el["lights"]["changed"])
+        self.assertEqual((el["lights"]["connected_kw"], el["lights"]["expected_daily_kwh"], el["lights"]["max_daily_kwh"]),
+                         (1.0, 24.0, 28.8))
+        self.assertIn("above the max the lights allow (28.80 kWh/day)", " ".join(el["warnings"]))
+        fans = self.aisle_of(preview, "MTS-FANS(G+3)")
+        self.assertEqual((fans["lights"]["groups"], fans["lights"]["changed"], fans["lights"]["max_daily_kwh"]),
+                         ([], False, None))
+        self.assertEqual(preview.data["plan"]["light_buffer_percent"], {"current": 20.0, "new": None})
+        self.assertFalse(AisleLight.objects.exists())   # preview changes nothing
+
+    def test_apply_saves_lights_and_buffer(self):
+        AisleLight.objects.create(aisle=self.fans, label="old", watt=18, count=5)
+        body = {**self.body, "light_buffer_percent": 30, "lights": {
+            self.leg(self.el): [{"label": "Tube", "watt": 20, "count": 40}, {"label": "Highbay", "watt": 200, "count": 2}]}}
+        with mock.patch.object(baseline_setup, "_schedule_refresh"):
+            applied = self.client.post("/api/baselineSetup/", {**body, "apply": True}, format="json")
+        self.assertEqual(applied.status_code, 200, applied.data)
+        self.assertEqual(list(AisleLight.objects.filter(aisle=self.el).values_list("label", "watt", "count")),
+                         [("Tube", 20, 40), ("Highbay", 200, 2)])
+        # Aisles not sent keep their lights.
+        self.assertEqual(list(AisleLight.objects.filter(aisle=self.fans).values_list("watt", "count")), [(18, 5)])
+        self.site.refresh_from_db()
+        self.assertEqual(self.site.light_buffer_percent, 30)
+        # 1.2 kW x 24 h = 28.8 x 1.3 = 37.44
+        self.assertEqual(self.aisle_of(applied, "MTS-EL")["lights"]["max_daily_kwh"], 37.44)
+
+    def test_empty_list_removes_an_aisles_lights(self):
+        AisleLight.objects.create(aisle=self.el, watt=40, count=10)
+        with mock.patch.object(baseline_setup, "_schedule_refresh"):
+            self.client.post("/api/baselineSetup/", {**self.body, "apply": True, "lights": {self.leg(self.el): []}},
+                             format="json")
+        self.assertFalse(AisleLight.objects.exists())
+
+    def test_bad_lights_are_refused_and_nothing_is_set(self):
+        cases = [
+            ({"lights": {"99999": []}}, "lights for unknown leg_id"),
+            ({"lights": {self.leg(self.el): [{"watt": 0, "count": 1}]}}, "MTS-EL"),
+            ({"lights": [1]}, "lights must be"),
+            ({"light_buffer_percent": 900}, "light_buffer_percent"),
+        ]
+        for extra, text in cases:
+            response = self.client.post("/api/baselineSetup/", {**self.body, **extra, "apply": True}, format="json")
+            self.assertEqual(response.status_code, 400, extra)
+            self.assertIn(text, response.data["error"], extra)
+        self.assertFalse(SiteBaseline.objects.exists())
+        self.assertFalse(AisleLight.objects.exists())
 
 
 class MergedSiteTests(SetupData):
