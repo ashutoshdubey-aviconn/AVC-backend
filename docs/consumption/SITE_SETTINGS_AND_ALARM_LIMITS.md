@@ -32,6 +32,12 @@ User's example: baseline 100 kWh/day, normal 30 -> saving 70 -> 50 % of 70 = 35 
 | Bypassed | unchanged: a day at or above the aisle's baseline | - |
 | Light buffer (`Site.light_buffer_percent`) | the smallest % that keeps every aisle with lights under its max on those days, + 10, at least 20 | typed buffer kept (`Site.light_buffer_manual`) |
 
+- **Days with 0 kWh never count** (user decision 3 Dec: a gateway or server off day pulls the
+  average down). New baseline: the first days *with use* after the baseline date (a 0 day is
+  replaced by the next day). Older baseline: the last days with use in 30 days; 5 or 6 are enough
+  when there are not 7. Fewer: no normal, the worked-out limit is cleared and the old 75 % rule
+  applies. On test (3 Dec): 414 aisles recalculated, 41 limits went up (their window had a 0 day),
+  5 aisles cleared (sites 29, 54, 127, 134: almost no use).
 - High Consumption uses the aisle's own limit first, then the site's `high_consumption_units`,
   then baseline x 75 %.
 - A typed limit (`AisleGroup.limits_manual`) is never overwritten; "Back to automatic" clears it.
