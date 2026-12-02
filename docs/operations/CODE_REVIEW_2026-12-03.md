@@ -1,7 +1,8 @@
 # Code review before the final update (2026-12-03)
 
 User request: re-check the code from scratch for bugs, missing error / None handling and open
-discussions, before the code is marked as the final update. Nothing was changed by this review.
+discussions, before the code is marked as the final update. The review itself changed nothing;
+sections 1-3 were then fixed on the user's "Yes, fix first" (see "Fixed on 3 Dec" at the end).
 
 ## How it was checked
 
@@ -86,3 +87,22 @@ Fix: keep going, but log with `logger.exception(...)`.
 | F05 | Gmail login refused for alarm e-mails | can be closed: 56 alarm e-mails sent on test, 0 waiting |
 | F10 | Merge with the colleague's code | can be closed: done (`merge-final`) |
 | - | Feature tracker | last updated 20 Nov; lights, alarm 18, alarm limits, topic watcher, site settings, voltage / PF limits missing |
+
+## Fixed on 3 Dec (user: "Yes, fix first")
+
+Backend `20c0996d` + `a3c8aab2`, frontend `844efc1`; on the test server.
+
+| Finding | Fix |
+|---|---|
+| S1-S4 open APIs | New `wareApp/api_access.py`; 37 views changed. Chart, saving, load, DG fuel and submetering APIs need a login, and a customer user (4 / 5) only gets a site of their own that is visible to them (`site_id`, `siteId`, `aisle_id`), else 403. Lists of every site (consumption / Celery pings, last entries, gateway ids, all DG alerts) are Super Admin only. Provisioning APIs need a Super Admin token or the script's key in `Authorization` equal to `PROVISIONING_API_KEY` (`.env`; not set on test, so token only there; the script points at main). `/api/customer/` needs a login and gives a customer user only their own record. |
+| Kept open on purpose | login, `validateToken/`, `forgot/`, `reset/`, DG fuel provider push (`dgFuelPushInterface/`), gateway overheat mail (throttled), gateway meter events (`meter-disconnections/ingest/`), HTTP recovery upload: callers without an account. |
+| Frontend | the Excel download (`DownloadExcel/`) now sends the login token; every other call already did. |
+| S5 CORS | unchanged (token auth, no cookies). |
+| 2. crashes | `as_id`, `parse_day`, `bad_request` in `wareApp/utility.py`; the 14 routes answer 400 / 404. Re-run of the route check as Super Admin and as a customer: 0 HTTP 500 on 405 routes. |
+| 3. silent errors | DG fuel alert storing and the Fuel Drain alarm log the error with a traceback; the ping lists return nothing (not every site) for an unknown user id. `fuel_providers.py` ones kept: they skip one bad data point while parsing. |
+| Section 4 (data) | not changed: to discuss. |
+
+Tests: `wareApp/tests/test_api_access.py` (7); DG fuel graph tests now log in; 655 Django OK, 88
+frontend OK. Checked on test: without a token `customer/` and `fetchAllCustomers/` answer 401, the
+ping lists 403, login still answers; with the Super Admin token the dashboard, charts, Excel
+download, DG fuel, submetering and the ping lists answer 200.
