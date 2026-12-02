@@ -195,10 +195,9 @@ def store_for_site(site, today=None, force=False):
             continue
         baseline, days = window["baseline"], window["days"]
         if days is None:
-            # A worked-out limit from another baseline does not fit the new one: back to the old rule.
-            if not aisle.limits_manual and aisle.high_consumption_units is not None and (
-                    aisle.limits_baseline != baseline or (aisle.limits_from or date.min) < window["baseline_from"]
-                    and window["mode"] == "first"):
+            # No normal now (new baseline still waiting, or fewer than 5 days with use): a worked-out
+            # limit from other days does not fit, so back to the old rule until there is one.
+            if not aisle.limits_manual and aisle.high_consumption_units is not None:
                 _clear(aisle)
                 summary["cleared"].append(aisle.aisleGroupName)
             summary["waiting"].append(aisle.aisleGroupName)

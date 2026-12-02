@@ -138,6 +138,10 @@ class StoreLimitsTests(Data):
         self.days(self.b, [30, 0, 30, 30, 0, 30], start=start)   # only 4 days with use
         aisle_limits.store_for_site(self.site, today=today)
         self.assertIsNone(self.reload(self.b).high_consumption_units)
+        # A limit worked out earlier is cleared when there are no longer 5 days with use.
+        DailySiteReading.objects.filter(leg_id=self.a.attached_leg_id, unit_consumption=50, reading_for__lt=start + timedelta(days=5)).update(unit_consumption=0)
+        aisle_limits.store_for_site(self.site, today=today, force=True)
+        self.assertIsNone(self.reload(self.a).high_consumption_units)
 
     def test_no_saving_gives_the_baseline(self):
         self.assertEqual(aisle_limits.high_limit(120, 100, 50), 100)
