@@ -49,7 +49,7 @@ The replaced build was from 24 Aug 2026 and called `http://43.204.53.81:8000/api
 
 - Log in at http://43.204.53.81/ (plain HTTP: the certificate is for
   asem.aviconncorp.com). The session is per address, separate from main's.
-- `GET /api/tokens/` answers 404 on test and main alike (old frontend call, harmless).
+- `GET /api/tokens/` answers 404 on test and main alike; the frontend no longer calls it (removed 2 Dec 2026, frontend `2352a16`).
 
 ## Browser cache (since 2026-11-26)
 
