@@ -79,9 +79,9 @@ The frontend reads them in `customer-dashboard`, `wh-metering`, `warehouse` (sit
 
 | Field | Type | Filled | Where | How it is used |
 |---|---|---|---|---|
-| `show_voltage_alarms` | yes/no | 0 | `mqtt/load.py` `_voltage_thresholds` | Without an alarm setting, High / Low Voltage are checked only when this is on. |
-| `r/y/b_phase_voltage_threshold_max`, `..._min` (6) | volts | 1 | `mqtt/load.py` `_site_phase_thresholds` (names built in code) | Per-phase voltage limits, used when there is no alarm setting (and `show_voltage_alarms` on) or a Manual setting without a typed value. Entered in Django admin only. |
-| `r/y/b_phase_pf_threshold` (3) | PF | 5 | `mqtt/load.py` `_pf_thresholds` | Per-phase PF limits, same rule with `is_pf_visible`. Django admin only. |
+| `show_voltage_alarms` | yes/no | 0 (main), all 116 (test) | `mqtt/load.py` `_voltage_thresholds` | Without an alarm setting, High / Low Voltage are checked only when this is on. **On for every site on test since 2026-12-02.** |
+| `r/y/b_phase_voltage_threshold_max`, `..._min` (6) | volts | 1 (main), all 116 (test) | `mqtt/load.py` `_site_phase_thresholds` (names built in code) | Per-phase voltage limits, used when there is no alarm setting (and `show_voltage_alarms` on) or a Manual setting without a typed value. **Test: standard 253 V max / 207 V min (230 V +/- 10 %) on every site.** Only readings outside the limit are saved (`SiteLoadParameters`); the alarm needs 5 in a row per site / source / meter (a reading inside the limit or a 30-minute gap starts again). Before 2026-12-02 every packet was saved twice. Django admin only. |
+| `r/y/b_phase_pf_threshold` (3) | PF | 5 (main), all 116 (test) | `mqtt/load.py` `_pf_thresholds` | Per-phase PF limits. **Test: 0.9 on every site.** Without an alarm setting, checked where the limits are set (since 2026-12-02; before, only with `is_pf_visible`, which also shows the PF table). The size of the PF counts (export meters report a negative PF). Django admin only. |
 
 ## 7. DG fuel
 
