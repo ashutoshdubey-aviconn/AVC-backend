@@ -15,6 +15,7 @@ from wareApp.models import (
     MAX_READING_KWH,
     hour_counts_in_day,
     reading_capped,
+    reading_limit,
     AisleGroup,
     AlarmNotifications,
     DailySiteReading,
@@ -88,22 +89,21 @@ WAREHOUSE_SAVING_MAX_UNITS = MAX_READING_KWH
 
 
 def _cap_warehouse_saving_values(site, values):
-    """Guard against meter glitches: values above MAX_READING_KWH become 0 on
-    saving and submetering sites, never on WH-metering (see reading_capped).
+    """Guard against meter glitches: values above the site's limit become 0 - MAX_READING_KWH
+    on saving and submetering sites, GARBAGE_READING_KWH on WH-metering (see reading_limit).
 
     Origin: Ashu
     """
-    if not reading_capped(site):
-        return values
+    limit = reading_limit(site)
     for key in (
         "new_unit_consumption",
         "current_hour_consumption",
         "previous_hour_consumption",
     ):
-        if values[key] > WAREHOUSE_SAVING_MAX_UNITS:
+        if values[key] > limit:
             logger.warning(
                 "Consumption value above %s replaced with 0: site=%s field=%s value=%s",
-                WAREHOUSE_SAVING_MAX_UNITS,
+                limit,
                 getattr(site, "id", None),
                 key,
                 values[key],
@@ -367,20 +367,21 @@ def _daily_total_from_hourly(site, leg_id, day, daily_baseline=None):
 
 
 def _daily_updates(site, leg_id, day, daily_baseline):
-    """Field updates for a daily row: total = sum of the hours (10,000 kWh cap on capped sites) and
+    """Field updates for a daily row: total = sum of the hours (capped, see reading_limit) and
     saving = daily baseline - total.
 
     Origin: Ashu
     """
     total = _daily_total_from_hourly(site, leg_id, day, daily_baseline)
     saved = Value(float(daily_baseline)) - total
-    if reading_capped(site):
-        # Meter-glitch cap (saving / submetering sites), as save() does.
-        total_now = total
-        total = Case(When(GreaterThan(total_now, MAX_READING_KWH), then=Value(0.0)), default=total_now,
-                     output_field=FloatField())
-        saved = Case(When(GreaterThan(total_now, MAX_READING_KWH), then=Value(float(daily_baseline))),
-                     default=saved, output_field=FloatField())
+    # Meter-glitch cap as save() does: 10,000 kWh on saving / submetering sites, the garbage
+    # limit on WH-metering (see reading_limit).
+    limit = float(reading_limit(site))
+    total_now = total
+    total = Case(When(GreaterThan(total_now, limit), then=Value(0.0)), default=total_now,
+                 output_field=FloatField())
+    saved = Case(When(GreaterThan(total_now, limit), then=Value(float(daily_baseline))),
+                 default=saved, output_field=FloatField())
     return {
         "unit_consumption": total,
         "energy_saved": saved,

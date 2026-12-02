@@ -12,9 +12,12 @@ from wareApp.models import (
     HourlySiteReading,
     Site,
     SiteBaseline,
+    GARBAGE_READING_KWH,
     cap_reading,
+    cap_reading_row,
     hour_counts_in_day,
     reading_capped,
+    reading_limit,
 )
 from wareApp.mqtt import consumption, daily_consumption_recovery, hourly_consumption_recovery
 
@@ -106,6 +109,75 @@ class ReadingCapTests(SiteMixin, TestCase):
                 day = DailySiteReading.objects.get(associated_Site=site)
                 self.assertEqual(day.unit_consumption, 0.0 if capped else 45000.0)
 
+
+
+class GarbageReadingTests(SiteMixin, TestCase):
+    """"e values" (e.g. 2.03e28 kWh, site 116 on 27 Nov) are never stored, on any site type;
+    above 10,000 kWh only on WH-metering (decided 2026-12-02)."""
+
+    E_VALUE = 2.0268909529024e28
+    ALL_TYPES = (1, 2, 5)
+
+    def test_rule(self):
+        self.assertEqual(reading_limit(Site(site_type=1)), GARBAGE_READING_KWH)
+        self.assertEqual(reading_limit(Site(site_type=2)), 10000)
+        for site_type in self.ALL_TYPES + (None, 3):
+            site = Site(site_type=site_type)
+            self.assertEqual(cap_reading(site, self.E_VALUE), 0.0, site_type)
+            self.assertEqual(cap_reading(site, GARBAGE_READING_KWH + 1), 0.0, site_type)
+        wh = Site(site_type=1)
+        self.assertEqual(cap_reading(wh, 999_999.0), 999_999.0)   # WH-metering: kept up to the limit
+        self.assertEqual(cap_reading(wh, 24190.2), 24190.2)       # real big hour (site 145)
+
+    def test_model_save_and_bulk_row(self):
+        for site_type in self.ALL_TYPES:
+            with self.subTest(site_type=site_type):
+                site, aisle = self.make_site(site_type)
+                at = datetime(2026, 11, 27, 11)
+                hour = HourlySiteReading.objects.create(
+                    associated_Site=site, aisle_group=aisle, leg_id=aisle.attached_leg_id,
+                    unit_consumption=self.E_VALUE, hourly_baseline_value=2.0, energy_saved=0.0,
+                    reading_from=at, reading_to=at + timedelta(minutes=59, seconds=59),
+                )
+                hour.refresh_from_db()
+                self.assertEqual((hour.unit_consumption, hour.energy_saved), (0.0, 2.0))
+                row = HourlySiteReading(unit_consumption=self.E_VALUE, hourly_baseline_value=3.0, energy_saved=0.0)
+                cap_reading_row(row, site)
+                self.assertEqual((row.unit_consumption, row.energy_saved), (0, 3.0))
+
+    def test_live_packet_values(self):
+        values = {"new_unit_consumption": self.E_VALUE, "current_hour_consumption": self.E_VALUE,
+                  "previous_hour_consumption": 12.0}
+        for site_type in self.ALL_TYPES:
+            got = consumption._cap_warehouse_saving_values(Site(site_type=site_type), dict(values))
+            self.assertEqual(got["current_hour_consumption"], 0.0, site_type)
+            self.assertEqual(got["new_unit_consumption"], 0.0, site_type)
+            self.assertEqual(got["previous_hour_consumption"], 12.0)
+        got = consumption._cap_warehouse_saving_values(
+            Site(site_type=1), {"new_unit_consumption": 30000.0, "current_hour_consumption": 30000.0,
+                                "previous_hour_consumption": 0.0})
+        self.assertEqual(got["current_hour_consumption"], 30000.0)   # 10k+ stays on WH-metering
+
+    def test_hourly_and_daily_recovery(self):
+        for site_type in self.ALL_TYPES:
+            with self.subTest(site_type=site_type):
+                site, aisle = self.make_site(site_type)
+                hourly = (
+                    f"Aisle_group_id : {aisle.attached_leg_id}; Recovery_Hours : 2026-11-27 11:00:00.000,"
+                    f"2026-11-27 12:00:00.000,; Unit_consumptions : 2.0268909529024e+28,12.5,; GW_total_cumulative : 0"
+                )
+                daily = (
+                    f"Aisle_group_id : {aisle.attached_leg_id}; Recovery_Dates : 2026-11-26,; "
+                    f"Unit_consumptions : 3.04568362318179e+35,; GW_Total_cumulative : 0"
+                )
+                with self.captureOnCommitCallbacks(execute=True):
+                    hourly_consumption_recovery.handle_hourly_consumption_recovery_message(site, site.id, "gw-1", hourly)
+                    daily_consumption_recovery.handle_daily_consumption_recovery_message(site, site.id, "gw-1", daily)
+                hours = dict(HourlySiteReading.objects.filter(associated_Site=site)
+                             .values_list("reading_from__hour", "unit_consumption"))
+                self.assertEqual(hours, {11: 0.0, 12: 12.5})
+                self.assertEqual(DailySiteReading.objects.get(associated_Site=site, reading_for=date(2026, 11, 26))
+                                 .unit_consumption, 0.0)
 
 
 class SpikeHourInDayTests(SiteMixin, TestCase):

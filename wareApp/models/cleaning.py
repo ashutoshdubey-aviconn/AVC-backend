@@ -26,6 +26,12 @@ MAX_READING_KWH = 10000
 
 CAPPED_SITE_TYPES = frozenset({2, 5})
 
+# Garbage limit for every site type, WH-metering included (decided 2026-12-02: "e values"
+# such as 2.03e28 kWh are never stored; above 10,000 kWh only on WH-metering). No warehouse
+# uses 1,000,000 kWh in one hour (WH-metering's heavy hours are a few hundred kWh, its
+# biggest real ones a few thousand), so a value above it is a gateway / meter error.
+GARBAGE_READING_KWH = 1_000_000
+
 
 def reading_capped(site):
     """True when ``site``'s readings are capped at MAX_READING_KWH.
@@ -35,12 +41,21 @@ def reading_capped(site):
     return getattr(site, "site_type", None) in CAPPED_SITE_TYPES
 
 
-def cap_reading(site, value):
-    """``value``, or 0 when it is a glitch on a capped site.
+def reading_limit(site):
+    """Largest value stored for ``site``: MAX_READING_KWH on saving / submetering sites,
+    GARBAGE_READING_KWH on every other site (WH-metering). Above it the reading is stored as 0.
 
     Origin: Ashu
     """
-    return 0.0 if value > MAX_READING_KWH and reading_capped(site) else value
+    return MAX_READING_KWH if reading_capped(site) else GARBAGE_READING_KWH
+
+
+def cap_reading(site, value):
+    """``value``, or 0 when it is above the site's limit (see reading_limit).
+
+    Origin: Ashu
+    """
+    return 0.0 if value > reading_limit(site) else value
 
 
 def hour_counts_in_day(site, kwh, daily_baseline):
@@ -59,12 +74,12 @@ def hour_counts_in_day(site, kwh, daily_baseline):
 
 
 def cap_reading_row(row, site):
-    """Apply only the glitch cap to an hourly / daily row (unit 0, saving =
+    """Apply only the glitch cap (10,000 kWh, or the garbage limit on WH-metering) to an hourly / daily row (unit 0, saving =
     baseline), for rows written without save() (bulk_update).
 
     Origin: Ashu
     """
-    if row.unit_consumption is not None and row.unit_consumption > MAX_READING_KWH and reading_capped(site):
+    if row.unit_consumption is not None and row.unit_consumption > reading_limit(site):
         row.unit_consumption = 0
         row.energy_saved = getattr(row, row.baseline_field)
     return row
@@ -91,7 +106,7 @@ class CleanReadingMixin:
         self.unit_consumption = clean_reading_float(self.unit_consumption)
         setattr(self, self.baseline_field, clean_reading_float(getattr(self, self.baseline_field)))
         self.energy_saved = clean_reading_float(self.energy_saved)
-        if self.unit_consumption > MAX_READING_KWH:
+        if self.unit_consumption > MAX_READING_KWH:   # cheap test first; the site decides the limit
             cap_reading_row(self, site or self.associated_Site)
 
     def save(self, *args, **kwargs):

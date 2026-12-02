@@ -11,8 +11,8 @@ counted as "incomplete" (``--include-incomplete`` changes them too).
 Spikes are left out of the sum, as in the live path: on saving /
 submetering sites an hour above the aisle's whole daily baseline (see
 models.hour_counts_in_day). Days with another implausible hourly value (meter
-glitch: over MAX_HOURLY_KWH on saving / submetering sites - never on
-WH-metering, see models.reading_capped - or over GLITCH_FACTOR x the hour's
+glitch: over MAX_HOURLY_KWH on saving / submetering sites, over the garbage
+limit on WH-metering, see models.reading_limit - or over GLITCH_FACTOR x the hour's
 baseline) that still counts are never changed; they are
 listed so the hourly row can be checked by hand.
 Dry run by default: prints what would change per site.
@@ -32,6 +32,7 @@ from django.db.models.functions import TruncDate
 from wareApp.models import (
     MAX_READING_KWH, AisleGroup, DailySiteReading, HourlySiteReading, Site, hour_counts_in_day,
     reading_capped,
+    reading_limit,
 )
 
 BATCH = 2000
@@ -129,7 +130,7 @@ class Command(BaseCommand):
                 ):
                     big_hours[(str(leg_id), at.date())].append(kwh)
             glitches = {}
-            too_big = Q(unit_consumption__gt=MAX_HOURLY_KWH) if reading_capped(site_obj) else Q(pk__in=[])
+            too_big = Q(unit_consumption__gt=reading_limit(site_obj))
             for row in HourlySiteReading.objects.filter(
                 too_big
                 | Q(

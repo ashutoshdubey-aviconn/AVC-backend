@@ -622,11 +622,20 @@ class ResyncDailyTotalsCommandTests(TestCase):
         self.assertEqual(self.totals()[(self.world.legs["A1"], 5)], (23 * 0.25, 48.0 - 23 * 0.25))
 
     def test_wh_metering_big_hour_is_genuine(self):
-        # WH-metering measures the whole warehouse: > 10,000 kWh is real, not a glitch.
+        # WH-metering measures the whole warehouse: > 10,000 kWh is real, not a glitch,
+        # up to the garbage limit (decided 2026-12-02).
+        Site.objects.filter(pk=self.world.site.pk).update(site_type=1)
+        HourlySiteReading.objects.filter(unit_consumption__gt=1e9).update(unit_consumption=24190.25)
+        output = self.run_command("--apply")
+        self.assertNotIn("left alone, implausible hourly value", output)
+        self.assertAlmostEqual(self.totals()[(self.world.legs["A1"], 4)][0], 24190.25 + 23 * 0.25, places=1)
+
+    def test_wh_metering_e_value_is_garbage(self):
+        # 17,260,472,869 kWh in one hour is above the garbage limit on every site type,
+        # WH-metering included (decided 2026-12-02): that day is left alone and listed.
         Site.objects.filter(pk=self.world.site.pk).update(site_type=1)
         output = self.run_command("--apply")
-        self.assertNotIn("implausible hourly value 17260472869", output)
-        self.assertAlmostEqual(self.totals()[(self.world.legs["A1"], 4)][0], 17260472869.25 + 23 * 0.25, places=1)
+        self.assertIn("implausible hourly value 17260472869", output)
 
     def test_apply_sets_daily_to_hourly_sum(self):
         output = self.run_command("--apply")
