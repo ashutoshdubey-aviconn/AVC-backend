@@ -7,19 +7,20 @@ path uses them.
 | Rule | Function (`wareApp/models/cleaning.py`) | Since |
 |---|---|---|
 | 1. 10,000 kWh glitch limit | `reading_capped`, `cap_reading`, `cap_reading_row` | 2026-11-03 |
+| 1b. Garbage limit (1,000,000 kWh), every site type | `reading_limit`, `GARBAGE_READING_KWH` | 2026-12-02 |
 | 2. Spikes left out of the day total | `hour_counts_in_day` | 2026-11-05 |
 
 ## Site types
 
 | `Site.site_type` | Name | What is metered | Rule 1 | Rule 2 |
 |---|---|---|---|---|
-| 1 | WH-metering | The whole warehouse (mains, DG, solar) | No | No |
+| 1 | WH-metering | The whole warehouse (mains, DG, solar) | No (only 1b) | No |
 | 2 | WH energy saving | Aisles with our product installed | Yes | Yes |
 | 5 | WH submetering | Aisles without our product | Yes | Yes |
 | 3, 4 | Fire, FEMS | No consumption readings | No | No |
 
 On WH-metering sites a big value is genuine (a whole warehouse can use more
-than 10,000 kWh), so neither rule applies there.
+than 10,000 kWh), so neither rule applies there, except the garbage limit (1b).
 
 ## Rule 1: 10,000 kWh glitch limit
 
@@ -54,6 +55,28 @@ protected. Hourly recovery and batch updates did not cap at all.
 |---|---|---|
 | 20,000 hour | 20,000 (kept) | 0 |
 | Day total | 32,500 | 12,500 is above 10,000, so 0 (saving = baseline) |
+
+## Rule 1b: garbage limit on every site type (2026-12-02)
+
+**Rule** (user decision 2026-12-02): "e values" are never stored, on any site type;
+above 10,000 kWh is stored only on WH-metering. A reading above
+`GARBAGE_READING_KWH` = 1,000,000 kWh is stored as 0 (saving = baseline) on
+every site type. `reading_limit(site)` gives each site's limit: 10,000 on saving /
+submetering, 1,000,000 on the others; all write paths above use it.
+
+**Why.** Site 116 (WH-metering) stored 2.03e28 kWh on 27 Nov 11:00 on main, because
+WH-metering had no upper limit. On main: 8 WH-metering hours at or above 1e9 kWh
+(sites 116 and 145, 23 Oct - 27 Nov, largest 3.0e35). Real WH-metering hours since
+1 Sep: 99th percentile under 250 kWh, largest 24,190 kWh (site 145).
+
+| Value in one hour | WH-metering | Saving / submetering |
+|---|---|---|
+| 9,000 kWh | kept | kept |
+| 30,000 kWh | kept | 0 |
+| 2.03e28 kWh | 0 | 0 |
+
+Test: `GarbageReadingTests` in `wareApp/tests/test_reading_cap.py`. Existing rows were
+not changed.
 
 **Stored data.** Existing rows above 10,000 kWh (about 1,155 hourly and 83
 daily, on test and main) were not changed, on hold until the manager decides.
