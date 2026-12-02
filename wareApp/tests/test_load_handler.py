@@ -100,41 +100,37 @@ class LoadHandlerTests(SimpleTestCase):
         self.assertEqual(create.call_args.kwargs["y_phase_pf"], 0.0)
         self.assertEqual(create.call_args.kwargs["b_phase_pf"], 0.0)
 
-    def test_high_voltage_alarm_requires_sustained_readings_and_notifies(self):
-        site = SimpleNamespace(
-            id=156,
-            show_voltage_alarms=True,
-            r_phase_voltage_threshold_max=220,
-            y_phase_voltage_threshold_max=220,
-            b_phase_voltage_threshold_max=220,
-            r_phase_voltage_threshold_min=180,
-            y_phase_voltage_threshold_min=180,
-            b_phase_voltage_threshold_min=180,
-        )
-        values = {
-            "r_volt": 230.0,
-            "y_volt": 230.0,
-            "b_volt": 230.0,
-            "power_source": "1",
-            "meter_number": 2,
-        }
-        history = Mock()
-        history.order_by.return_value.values.return_value = [
-            {"r_phase": 230, "y_phase": 230, "b_phase": 230} for _ in range(7)
-        ]
-        with patch(
-            "wareApp.mqtt.load.SiteLoadParameters.objects.create"
-        ) as create_parameter, patch(
-            "wareApp.mqtt.load.SiteLoadParameters.objects.filter",
-            return_value=history,
-        ), patch("wareApp.mqtt.load.raise_power_alarm") as raise_alarm:
-            load._record_voltage_alarm(site, values, 0, load._voltage_thresholds(site, 0))
+    VOLT_SITE = dict(
+        id=156,
+        show_voltage_alarms=True,
+        r_phase_voltage_threshold_max=220,
+        y_phase_voltage_threshold_max=220,
+        b_phase_voltage_threshold_max=220,
+        r_phase_voltage_threshold_min=180,
+        y_phase_voltage_threshold_min=180,
+        b_phase_voltage_threshold_min=180,
+    )
 
-        create_parameter.assert_called_once()
-        history.order_by.return_value.values.assert_called_once_with(
-            "r_phase", "y_phase", "b_phase"
-        )
-        raise_alarm.assert_called_once()
+    def run_voltage(self, site, readings, parameter_type):
+        """Feeds readings (r=y=b volts) through _record_voltage_alarm; returns (rows saved, alarms)."""
+        from django.core.cache import cache
+
+        cache.clear()
+        with patch("wareApp.mqtt.load.SiteLoadParameters.objects.create") as create, \
+                patch("wareApp.mqtt.load.raise_power_alarm") as raise_alarm:
+            for volts in readings:
+                values = {"r_volt": volts, "y_volt": volts, "b_volt": volts, "power_source": "1", "meter_number": 2}
+                load._record_voltage_alarm(site, values, parameter_type,
+                                           load._voltage_thresholds(site, parameter_type))
+        return create.call_count, raise_alarm
+
+    def test_high_voltage_alarm_requires_sustained_readings_and_notifies(self):
+        site = SimpleNamespace(**self.VOLT_SITE)
+        saved, raise_alarm = self.run_voltage(site, [230.0] * 4, 0)
+        self.assertEqual(saved, 4)
+        raise_alarm.assert_not_called()                     # 4 in a row: not yet
+        saved, raise_alarm = self.run_voltage(site, [230.0] * 5, 0)
+        raise_alarm.assert_called_once()                    # 5 in a row
         args, kwargs = raise_alarm.call_args
         self.assertEqual(args, (site, 0))  # High Voltage
         self.assertEqual(kwargs["power_source"], "1")
@@ -156,30 +152,37 @@ class LoadHandlerTests(SimpleTestCase):
             },
         )
 
-    def test_low_voltage_alarm_needs_five_low_readings(self):
-        site = SimpleNamespace(
-            id=156,
-            show_voltage_alarms=True,
-            r_phase_voltage_threshold_max=220,
-            y_phase_voltage_threshold_max=220,
-            b_phase_voltage_threshold_max=220,
-            r_phase_voltage_threshold_min=180,
-            y_phase_voltage_threshold_min=180,
-            b_phase_voltage_threshold_min=180,
-        )
-        values = {"r_volt": 170.0, "y_volt": 170.0, "b_volt": 170.0, "power_source": "1", "meter_number": 2}
-        history = Mock()
-        # Only 4 of the latest 5 readings are low: no alarm.
-        history.order_by.return_value.values.return_value = [
-            {"r_phase": 170, "y_phase": 170, "b_phase": 170} for _ in range(4)
-        ] + [{"r_phase": 200, "y_phase": 200, "b_phase": 200} for _ in range(3)]
-
-        with patch("wareApp.mqtt.load.SiteLoadParameters.objects.create"), patch(
-            "wareApp.mqtt.load.SiteLoadParameters.objects.filter", return_value=history
-        ), patch("wareApp.mqtt.load.raise_power_alarm") as raise_alarm:
-            load._record_voltage_alarm(site, values, 1, load._voltage_thresholds(site, 1))
-
+    def test_low_voltage_alarm_needs_five_low_readings_in_a_row(self):
+        site = SimpleNamespace(**self.VOLT_SITE)
+        # 4 low, one normal (starts again), 4 low: no alarm; normal readings are not saved.
+        saved, raise_alarm = self.run_voltage(site, [170.0] * 4 + [200.0] + [170.0] * 4, 1)
+        self.assertEqual(saved, 8)
         raise_alarm.assert_not_called()
+        saved, raise_alarm = self.run_voltage(site, [200.0] * 3 + [170.0] * 5, 1)
+        self.assertEqual(saved, 5)
+        raise_alarm.assert_called_once()
+
+    def test_normal_voltage_is_not_saved(self):
+        site = SimpleNamespace(**self.VOLT_SITE)
+        saved, raise_alarm = self.run_voltage(site, [200.0] * 20, 0)
+        self.assertEqual(saved, 0)
+        saved, raise_alarm = self.run_voltage(site, [200.0] * 20, 1)
+        self.assertEqual(saved, 0)
+
+    def test_power_factor_size_counts_and_check_without_pf_table(self):
+        site = SimpleNamespace(id=111, is_pf_visible=False, r_phase_pf_threshold=0.9,
+                               y_phase_pf_threshold=0.9, b_phase_pf_threshold=0.9)
+        base = {"status": "ON", "power_source": "MAINS", "meter_number": 1}
+        with patch("wareApp.mqtt.load.PowerFactorData.objects.create") as create, \
+                patch("wareApp.mqtt.load.raise_power_alarm") as raise_alarm:
+            load._record_power_factor_alarm(site, {**base, "power_factors": (0.98, -0.97, 0.97)})   # export meter
+            raise_alarm.assert_not_called()
+            load._record_power_factor_alarm(site, {**base, "power_factors": (0.96, 0.92, -0.85)})
+        raise_alarm.assert_called_once()
+        self.assertEqual(create.call_args.kwargs["b_phase_pf"], -0.85)
+        self.assertEqual(raise_alarm.call_args.kwargs["severity"], 0.85)
+        # No limits set and the PF table off: not checked.
+        self.assertIsNone(load._pf_thresholds(SimpleNamespace(id=5, is_pf_visible=False), {}))
 
     def test_processing_task_resolves_site_and_calls_handler(self):
         site = SimpleNamespace(id=156)

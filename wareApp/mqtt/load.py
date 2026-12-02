@@ -78,9 +78,11 @@ def _pf_thresholds(site, values):
         manual = alarm_policy.manual_threshold(site.id, AlarmNotifications.PF_BAD_VALUE)
         if manual is not None:
             return (manual,) * 3
-    elif not site.is_pf_visible:
-        return None
+    # Without a setting: checked when the site has its PF limits set (2026-12-02; before, only on
+    # sites with is_pf_visible, which also shows the PF table to customers).
     thresholds = _site_phase_thresholds(site, "pf_threshold")
+    if thresholds is None and not getattr(site, "is_pf_visible", False):
+        return None
     if thresholds is None and cache.add(f"pf-thresholds-missing-log:{site.id}", 1, 3600):
         # Once per site per hour instead of on every load packet.
         logger.warning(
@@ -144,11 +146,37 @@ def _voltage_alarm_data(site, values, thresholds):
     }
 
 
-def _record_voltage_alarm(site, values, parameter_type, thresholds):
-    """Saves a voltage reading that crossed a limit to SiteLoadParameters.
+# Voltage alarm: this many readings in a row outside the limit (same as before), per site /
+# source / meter / kind; a gap of more than VOLTAGE_RUN_GAP_SECONDS starts again (2026-12-02).
+VOLTAGE_RUN_NEEDED = 5
+VOLTAGE_RUN_GAP_SECONDS = 30 * 60
+
+
+def _voltage_crossed(values, parameter_type, thresholds):
+    """True when any phase is above (High, 0) or below (Low, 1) its limit.
 
     Origin: Ashu
     """
+    volts = (values["r_volt"], values["y_volt"], values["b_volt"])
+    if parameter_type == 0:
+        return any(v > t for v, t in zip(volts, thresholds))
+    return any(v < t for v, t in zip(volts, thresholds))
+
+
+def _record_voltage_alarm(site, values, parameter_type, thresholds):
+    """Saves a voltage reading that crossed a limit to SiteLoadParameters and raises High / Low
+    Voltage after VOLTAGE_RUN_NEEDED such readings in a row.
+
+    Before 2026-12-02 every load packet was saved here (twice: high and low check), about
+    140,000 rows a day on test with the check on for every site; now only readings outside the
+    limit are saved, and a reading inside the limit starts the count again.
+
+    Origin: Ashu
+    """
+    key = (f"voltage-run:{site.id}:{values['power_source']}:{values['meter_number']}:{parameter_type}")
+    if not _voltage_crossed(values, parameter_type, thresholds):
+        cache.delete(key)
+        return
     SiteLoadParameters.objects.create(
         site_id=site,
         power_source=values["power_source"],
@@ -159,32 +187,9 @@ def _record_voltage_alarm(site, values, parameter_type, thresholds):
         meter_number=values["meter_number"],
         created=datetime.now(),
     )
-    recent = list(
-        SiteLoadParameters.objects.filter(
-            site_id=site,
-            power_source=values["power_source"],
-            parameter_type=parameter_type,
-        )
-        .order_by("-created")
-        .values("r_phase", "y_phase", "b_phase")[:7]
-    )
-    if len(recent) <= 6:
-        return
-    if parameter_type == 0:
-        violated = all(
-            item["r_phase"] > thresholds[0]
-            or item["y_phase"] > thresholds[1]
-            or item["b_phase"] > thresholds[2]
-            for item in recent[:5]
-        )
-    else:
-        violated = all(
-            item["r_phase"] < thresholds[0]
-            or item["y_phase"] < thresholds[1]
-            or item["b_phase"] < thresholds[2]
-            for item in recent[:5]
-        )
-    if not violated:
+    run = (cache.get(key) or 0) + 1
+    cache.set(key, run, VOLTAGE_RUN_GAP_SECONDS)
+    if run < VOLTAGE_RUN_NEEDED:
         return
     # One row per site / source / type / day; at most one occurrence per 30
     # minutes, e-mailed when new or worse (services/alarms.py).
@@ -214,15 +219,18 @@ def _record_power_factor_alarm(site, values):
     thresholds = _pf_thresholds(site, values)
     if thresholds is None:
         return
-    if not any(value < threshold for value, threshold in zip(factors, thresholds)):
+    # The size of the PF counts: export / solar meters report it negative (e.g. -0.97 is fine);
+    # before 2026-12-02 a negative PF always raised Low Power Factor.
+    sizes = tuple(abs(value) for value in factors)
+    if not any(size < threshold for size, threshold in zip(sizes, thresholds)):
         return
     PowerFactorData.objects.create(
         site=site,
         supply_source=values["power_source"],
         meter_number=values["meter_number"],
-        r_phase_pf=factors[0] if factors[0] < thresholds[0] else 0.0,
-        y_phase_pf=factors[1] if factors[1] < thresholds[1] else 0.0,
-        b_phase_pf=factors[2] if factors[2] < thresholds[2] else 0.0,
+        r_phase_pf=factors[0] if sizes[0] < thresholds[0] else 0.0,
+        y_phase_pf=factors[1] if sizes[1] < thresholds[1] else 0.0,
+        b_phase_pf=factors[2] if sizes[2] < thresholds[2] else 0.0,
         created=datetime.now(),
     )
     raise_power_alarm(
@@ -245,7 +253,7 @@ def _record_power_factor_alarm(site, values):
                 "power_source": values["power_source"],
             },
         ),
-        severity=min(factors),
+        severity=min(sizes),
         worse_when_higher=False,
     )
 
