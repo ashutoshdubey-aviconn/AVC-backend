@@ -21,6 +21,7 @@ from wareApp.models import (
 from rest_framework.authtoken.models import Token
 
 from wareApp.serializers import CustomerInfoSerializer, SiteSerializer
+from wareApp.site_visibility import visible_sites
 from wareApp.utility import entryExit, logger
 
 
@@ -178,13 +179,14 @@ class CustomerAllSiteInfo(APIView):
         try:
             if customer_id and customer_id.UserType == 5:
                 site_manager = CustomerSiteManager.objects.get(customer=customer_id)
-                sites = site_manager.associated_site.all().order_by("id")
+                # Customer users don't see hidden sites (Site.is_visible, 2026-12-02).
+                sites = visible_sites(site_manager.associated_site.all(), request.user).order_by("id")
                 serializer = SiteSerializer(sites, many=True)
                 return Response(
                     {"result": 1, "site": serializer.data, "msg": "site manager"}
                 )
             else:
-                sites = Site.objects.filter(customer=customer_id).order_by("id")
+                sites = visible_sites(Site.objects.filter(customer=customer_id), request.user).order_by("id")
                 serializer = SiteSerializer(sites, many=True)
                 return Response({"result": 1, "site": serializer.data})
         except Exception as err:
@@ -300,6 +302,7 @@ class CustomerSnapshotApi(APIView):
             all_site = all_site.associated_site.filter(site_type=2)
         else:
             all_site = Site.objects.filter(customer=customer_id, site_type=2)
+        all_site = visible_sites(all_site, request.user)  # hidden sites left out for customers
         current_date = datetime.now()
         previous_date = current_date - timedelta(days=1)
         carbon_visible = False
@@ -434,9 +437,9 @@ class TotalAlarmsOnCustomerPageTabularForm(APIView):
         """
         user = User.objects.get(id=request.data.get("id", ""))
         counts = defaultdict(lambda: defaultdict(int))
-        for site_id, alarm_type in AlarmNotifications.objects.filter(
+        for site_id, alarm_type in visible_sites(AlarmNotifications.objects.filter(
             site_id__customer=user, is_active=True
-        ).values_list("site_id", "Alarm_type"):
+        ), request.user, "site_id").values_list("site_id", "Alarm_type"):
             counts[site_id][alarm_type] += 1
         names = dict(AlarmNotifications.alarm_type)
         data_list = []
@@ -472,7 +475,8 @@ class TotalAlarmsTypeCountOnCustomerPage(APIView):
         user = User.objects.get(id=request.data.get("id", ""))
         names = dict(AlarmNotifications.alarm_type)
         per_type = (
-            AlarmNotifications.objects.filter(site_id__customer=user, is_active=True)
+            visible_sites(AlarmNotifications.objects.filter(site_id__customer=user, is_active=True),
+                          request.user, "site_id")
             .values("Alarm_type").annotate(n=Count("id")).order_by("Alarm_type")
         )
         data_list, alarm_name_list = [], []

@@ -16,6 +16,7 @@ from wareApp.models import (
     SiteLoadPower,
 )
 from wareApp.serializers import SiteSerializer
+from wareApp.site_visibility import can_see, visible_sites
 from wareApp.utility import entryExit, logger
 
 
@@ -420,6 +421,8 @@ class SiteInfo(APIView):
         logger.debug("%s %s", "This is the site data", data)
         id = data["siteId"]
         site = Site.objects.get(id=id)
+        if not can_see(site, request.user):   # hidden from customer users (2026-12-02)
+            return Response({"status": 404, "msg": "Site not found."}, status=404)
         serializer_class = SiteSerializer(site)
         return Response({"site": serializer_class.data})
 
@@ -568,7 +571,7 @@ class SiteApiBasedOnSiteType(APIView):
         data_list = []
         if site_type == 1:
             logger.debug("%s", "current site is metering. so send all sites of saving")
-            sites = Site.objects.filter(customer=customer_id, site_type=2)
+            sites = visible_sites(Site.objects.filter(customer=customer_id, site_type=2), request.user)
             for i in sites:
                 data_list.append(
                     {"id": i.id, "site_name": i.site_name, "site_type": i.site_type}
@@ -576,7 +579,7 @@ class SiteApiBasedOnSiteType(APIView):
             logger.debug("%s %s", "all sites are: ", sites)
         elif site_type == 2:
             logger.debug("%s", "current site is saving. so send all sites of metering")
-            sites = Site.objects.filter(customer=customer_id, site_type=1)
+            sites = visible_sites(Site.objects.filter(customer=customer_id, site_type=1), request.user)
             logger.debug("%s %s", "all sites are: ", sites)
             for i in sites:
                 data_list.append(

@@ -63,7 +63,8 @@ class Site(models.Model):
     no_of_single_source_meters = models.PositiveIntegerField(null=True, blank=True)
     no_of_dual_source_meters = models.PositiveIntegerField(null=True, blank=True)
     is_active = models.BooleanField(null=True, blank=True)
-    is_visible = models.BooleanField(null=True, blank=True)
+    # Customer users see the site only when true (wareApp/site_visibility.py, 2026-12-02).
+    is_visible = models.BooleanField(null=True, blank=True, default=True)
     is_live = models.BooleanField(default=False)
     live_date = models.DateTimeField(null=True, blank=True)
     baseline_date = models.DateTimeField(null=True, blank=True)
