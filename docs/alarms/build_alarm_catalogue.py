@@ -148,6 +148,15 @@ ALARMS = [
      "Yes: end of the day after its day; or at once when its spike hour is spread from the frontend", RECIPIENTS,
      "wareApp/mqtt/services/spike_alarms.py -> scan, cause; consumption_alarms.py -> find_spikes; wareApp/consumption_spike_spread.py -> plan, apply, undo",
      "CONSUMPTION_SPIKE_CHECK_SECONDS=300", SITE_APIS, "Spike hours are excluded from Bypassed / High. Added 2026-10-30. Since 2026-11-05 meter-jump hours (above the whole daily baseline) on saving / submetering sites are also left out of the aisle's day total (docs/consumption/READING_RULES.md). Since 2026-11-16 a spike hour can be SPREAD (POST /api/consumptionSpikeSpread/): its energy is shared over the gap, the touched days are recomputed and the spike alarm is closed with 'Spread (manual|automatic): ...'. Since 2026-11-20: a big hour after a gap is a spike hour even above the whole daily baseline (was called a meter jump); ERROR404 hours (stored as 0) count as gap; spread hours are real readings; clear cases are spread automatically 19:00-11:00 and all Sunday, doubtful ones e-mailed to the software team; undo for 5 days (docs/consumption/CONSUMPTION_SPIKE_SPREAD.md)."],
+    [18, "Above Max Possible Consumption", "Consumption", "Active (new)", "High", "aisle + day",
+     "Daily consumption (stored total), the aisle's light groups (AisleLight: count x watt), its hours (EL 24 h, NL the site's NL hours, else baseline working hours), Site.light_buffer_percent",
+     "The day's consumption is above what the aisle's lights can use: connected kW x hours x (1 + buffer %, default 20 %). Only aisles with light groups; the reading is kept as reported (not set to 0). Needs no baseline.",
+     "Max units per day from the lights (+ buffer)", "Auto / Off", CONFIG_STD + " (threshold not used)",
+     "Day end (with the other daily alarms) and after recovery rewrites a day",
+     "One alarm per aisle per day; e-mailed every day it happens", "Yes: end of its day", RECIPIENTS,
+     "wareApp/light_capacity.py -> capacity; services/consumption_alarms.py -> check_above_max_possible",
+     "Site.light_buffer_percent (per site, API aisleLights/)", SITE_APIS + ", aisleLights/",
+     "Added 2026-12-02 (user idea: lights x watt x hours = daily units, max with a buffer). Lights are entered on the site page (Lights & Max Units, Super Admin) or in Django admin on the aisle."],
     ["-", "Fire pump mode / motor on", "Fire", "Active (e-mail only)", "-", "device event",
      "MQTT .../out/FIREALARM/localstate", "Pump mode changes and motor-on events e-mail the customer; no alarm row in AlarmNotifications.",
      "-", "No", "-", "Real time; motor-on at most every 10 min", "Customer e-mail per event", "-", "Customer addresses in sendmail", "wareApp/mqtt/fire_alarm.py; sendmail.send_mail_fire_alarm_user", "-", "fireAlarm/", ""],
@@ -217,6 +226,9 @@ STATUS = {
     17: ("Done - working live", "test_spike_alarms (meter reset, jump, spike hour causes, one e-mail per site, Off), test_consumption_spike_spread (preview / apply / undo, API)",
          "Live: 23 alarms (30 Oct), all auto-closed. Site 138 meter reset (3,290 + 3,162 kWh, ERROR!!! same day); site 114 spike hour at 10:00 on 20 aisles after a gateway gap. 2 tiny false ones before the minimum-size rule, closed. 16 Nov: consumption spike spread deployed; preview on site 114 lists 22 aisles as not spreadable (test lacks the days before the gap); nothing applied",
          "Not deployed", f"{L2}: 'spike scan: raised=.. updated=..'"),
+    18: ("Done - on test", "test_aisle_lights (capacity, alarm above max, once per day, Off, no baseline needed, API, migration copy)",
+         "Deployed 2 Dec; no aisle on test has lights yet except 11 copied from old total_lights / one_light_watt (sites 1, 2)",
+         "Not deployed", f"{L1}: 'Consumption alarm stored: ... Above Max Possible Consumption Alarm'"),
     "-": ("Existing (unchanged)", "test_fire_alarm_handler", "Live (fire pump e-mails)", "Live (old code)", f"{L1}: FIREALARM handler lines"),
 }
 
@@ -240,6 +252,7 @@ MODELS_BY_TYPE = {
     15: f"{ALARM_ROW}; {SETTING}; HomeGatewayStatus (last_data_at, last_ping_at, status); HomeGatewayId; SiteConsumptionPing; Site (is_live); AisleGroup (virtual_siteID: display site); AisleSyncRecoveryStatus (aisles a gateway feeds)",
     16: f"{ALARM_ROW}; {SETTING}; HomeGatewayStatus; HomeGatewayId; Site; AisleGroup (virtual_siteID: display site); AisleSyncRecoveryStatus (aisles a gateway feeds)",
     17: f"{ALARM_ROW}; {SETTING}; HourlySiteReading (hours); SiteBaseline; AisleGroup; MonitoringMarker (our restarts); AlarmNotifications 10 / 15 / 16 (cause); ConsumptionSpikeSpread (spread log, new 0114); DailySiteReading (recomputed by a spread)",
+    18: f"{ALARM_ROW}; {SETTING}; DailySiteReading (day total); AisleLight (light groups, new 0122); AisleGroup (name: EL / NL); Site (nl_operation_hours, light_buffer_percent); SiteBaseline (working hours fallback)",
     "-": "FirePumpAlarm (pump state); Email_History (sent e-mails); no AlarmNotifications row",
 }
 
