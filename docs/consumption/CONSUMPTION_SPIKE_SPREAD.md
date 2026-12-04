@@ -143,7 +143,8 @@ Site page → **Consumption Spike Spread** (or **Spread…** on a Consumption Sp
 
 1. Day picker → table of spike hours to spread: gap (with "N without data · M ERROR404"), share, normal
    hour, day totals before → after; **Manual spread required** tag and reason on doubtful rows (not
-   ticked).
+   ticked). In the reasons and on those rows, the after-spread value (kWh / hour after, spread day) is
+   red and the normal value (normal hour, daily average) green (since 2026-12-04).
 2. **Waiting for sync / recovery** and **cannot be spread** lists with the reason.
 3. Tick → **Spread N spike hour(s)…** → inline confirmation.
 4. **Spread on this day**: each spread as **Manual · user** (old ones may show **Automatic**), Undo with "until …" for 5
